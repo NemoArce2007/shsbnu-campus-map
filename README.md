@@ -32,7 +32,7 @@ npm run dev
 <table>
   <tr>
     <td align="center" valign="middle" width="160">
-      <a href="https://yu3jia.top/"><img src="public/about/gpt.svg" alt="GPT" width="30" />&nbsp; <img src="public/about/claude.svg" alt="Claude" width="30" />&nbsp; <img src="public/about/gemini.png" alt="Gemini" width="30" /></a>
+      <a href="https://yu3jia.top/"><img src=".github/assets/sponsors/gpt.svg" alt="GPT" width="30" />&nbsp; <img src=".github/assets/sponsors/claude.svg" alt="Claude" width="30" />&nbsp; <img src=".github/assets/sponsors/gemini.png" alt="Gemini" width="30" /></a>
     </td>
     <td valign="middle">
       感谢<strong>御三家</strong>为本站提供域名解析和代码托管支持。御三家提供 GPT、Claude、Gemini、Grok 等海外 AI 会员代充服务。<a href="https://yu3jia.top/">访问御三家</a>

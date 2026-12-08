@@ -7,11 +7,6 @@ const tabs = [
   { id: 'project', label: '项目与作者' },
   { id: 'sources', label: '资料来源' },
 ] as const
-const models = [
-  { label: 'GPT', icon: 'gpt.svg' },
-  { label: 'Claude', icon: 'claude.svg' },
-  { label: 'Gemini', icon: 'gemini.png' },
-]
 const configuredRepo = import.meta.env.VITE_GITHUB_REPOSITORY?.trim() ?? ''
 const repository = /^[\w-]+\/[A-Za-z0-9_-][\w.-]*$/.test(configuredRepo)
   ? configuredRepo
@@ -42,23 +37,6 @@ function ProjectInfo() {
             <span>微信扫码 <ArrowUpRight size={12} aria-hidden="true" /></span>
           </a>
         </div>
-      </section>
-
-      <section className="about-section" aria-labelledby="about-sponsor-title">
-        <h3 id="about-sponsor-title">赞助商</h3>
-        <a className="sponsor-link" href="https://yu3jia.top/" target="_blank" rel="noreferrer">
-          <span className="sponsor-name">御三家</span>
-          <span className="sponsor-models">
-            {models.map((model) => (
-              <span className="sponsor-model" key={model.label}>
-                <img src={media + model.icon} width="22" height="22" alt="" />
-                <span>{model.label}</span>
-              </span>
-            ))}
-          </span>
-          <ArrowUpRight className="sponsor-arrow" size={16} aria-hidden="true" />
-        </a>
-        <p className="sponsor-description">提供 GPT、Claude、Gemini、Grok 等海外 AI 会员代充服务。</p>
       </section>
 
       <section className="about-section" aria-labelledby="about-repo-title">
