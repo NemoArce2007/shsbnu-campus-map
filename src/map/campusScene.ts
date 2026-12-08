@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { addCampusBuildings } from './campusBuildings'
 import { bridgeLandings, campusFence, footprint, mapBounds, ways, type Point } from '../data/campus'
 import { atHeight, centroid, circle, clipPolygon, distance, inset, mix, openRing, outline, rectangle, ribbon, roadSurface, solid, surface } from './geometry'
+import { addPlazaFlag } from './plazaFlag'
 
 function material(color: string, roughness = 0.84): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, side: THREE.DoubleSide })
@@ -113,6 +114,7 @@ export function createCampusScene() {
 
   const plaza: Point[] = [[397, 185], [472, 181], [493, 212], [510, 251], [496, 275], [438, 281], [402, 262]]
   sheet(plaza, 0.06, 'plaza', 'square')
+  const plazaFlag = addPlazaFlag(map, [410, 204])
   for (let x = 402; x < 510; x += 15) {
     const line = clipPolygon(plaza, { west: x, east: x + 0.65, north: 179, south: 284 })
     if (line.length >= 3) sheet(line, 0.063, 'paver')
@@ -386,5 +388,5 @@ export function createCampusScene() {
   batchMeshes(boxes, new THREE.BoxGeometry())
   batchMeshes(leaves, new THREE.IcosahedronGeometry(1, 1))
 
-  return { scene, pickables, context, boundaries, selectionOutlines }
+  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag }
 }

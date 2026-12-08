@@ -72,7 +72,9 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
 
-  const { scene, pickables, context, boundaries, selectionOutlines } = createCampusScene()
+  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag } = createCampusScene()
+  const viewProjection = new THREE.Matrix4()
+  const visibleArea = new THREE.Frustum()
   const camera = new THREE.OrthographicCamera(-150, 150, 130, -130, 0.5, 820)
   camera.position.copy(orbit).add(home)
   camera.lookAt(home)
@@ -111,6 +113,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   let active: Place | undefined
   let flight: Flight | undefined
   let frame = 0
+  let flagTimer = 0
   let disposed = false
   let pointerDown: { id: number; x: number; y: number } | undefined
   let multiTouch = false
@@ -243,6 +246,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
 
   function render(time: number): void {
     frame = 0
+    window.clearTimeout(flagTimer)
     if (!width || !height || disposed) return
     if (flight) {
       const duration = 540
@@ -265,6 +269,15 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
       else flight = undefined
     }
     controls.update()
+    if (view === 'orbit' && !reducedMotion.matches && !document.hidden) {
+      camera.updateMatrixWorld()
+      viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      visibleArea.setFromProjectionMatrix(viewProjection)
+      if (visibleArea.intersectsObject(plazaFlag.cloth)) {
+        plazaFlag.wave(time)
+        if (!frame) flagTimer = window.setTimeout(schedule, 32)
+      }
+    }
     renderer.render(scene, camera)
     renderLabels()
     right.setFromMatrixColumn(camera.matrixWorld, 0)
@@ -326,6 +339,8 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   observer.observe(viewport)
   controls.addEventListener('change', schedule)
   controls.addEventListener('start', cancelFlight)
+  document.addEventListener('visibilitychange', schedule)
+  reducedMotion.addEventListener('change', schedule)
   const canvas = renderer.domElement
   canvas.addEventListener('pointerdown', down)
   canvas.addEventListener('pointerup', up)
@@ -376,6 +391,9 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     dispose() {
       disposed = true
       cancelAnimationFrame(frame)
+      window.clearTimeout(flagTimer)
+      document.removeEventListener('visibilitychange', schedule)
+      reducedMotion.removeEventListener('change', schedule)
       controls.dispose()
       observer.disconnect()
       canvas.removeEventListener('pointerdown', down)
