@@ -29,7 +29,16 @@ npm run dev
 
 ## 赞助商
 
-感谢**御三家**为本站提供域名解析和代码托管支持。御三家提供 GPT、Claude、Gemini、Grok 等海外 AI 会员代充服务。[御三家](https://yu3jia.top/)
+<table>
+  <tr>
+    <td align="center" valign="middle" width="160">
+      <a href="https://yu3jia.top/"><img src="public/about/gpt.svg" alt="GPT" width="30" />&nbsp; <img src="public/about/claude.svg" alt="Claude" width="30" />&nbsp; <img src="public/about/gemini.png" alt="Gemini" width="30" /></a>
+    </td>
+    <td valign="middle">
+      感谢<strong>御三家</strong>为本站提供域名解析和代码托管支持。御三家提供 GPT、Claude、Gemini、Grok 等海外 AI 会员代充服务。<a href="https://yu3jia.top/">访问御三家</a>
+    </td>
+  </tr>
+</table>
 
 ## 参与贡献
 
