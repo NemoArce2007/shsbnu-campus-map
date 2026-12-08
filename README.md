@@ -1,0 +1,81 @@
+<p align="center">
+  <img src="public/school-lockup.png" alt="北京师范大学第二附属中学校方标准标志" width="440" />
+</p>
+<h1 align="center">北师大二附中高中本部 3D 校园地图</h1>
+<p align="center"><a href="https://shsbnu.yu3jia.top/">打开校园地图</a></p>
+
+以 Three.js / WebGL、React、TypeScript 与 Vite 构建的校园浏览器。覆盖北京市西城区新街口外大街 12 号高中本部。
+
+## 本地运行
+
+使用 Node.js 22.12 或更新的兼容版本。
+
+```sh
+npm ci
+npm run dev
+```
+
+`npm run build` 执行 TypeScript 检查并生成 `dist/`，`npm run preview` 可本地预览生产构建。
+
+## 浏览地图
+
+- 三维地图可拖动旋转、滚轮缩放、右键拖动平移。触屏支持拖动与双指缩放。俯视地图采用正北朝上。
+- 点击建筑、场地或地图标记查看详情，也可以用地点索引搜索名称或别称。图层菜单可切换标注、OSM 边界和周边建筑。
+- 带实景资料的点位可打开对应的 720 云场景。学术报告厅链接到甬道，并提供厅内场景参考。实景服务及场景展示权限由 720 云提供。
+
+## 作者
+
+徐赫铖，北京师大二附中 2025 届 11 班校友。本项目用 3D 地图记录高中本部的建筑、场地和校园角落，方便同学和校友在线回看。微信二维码在网站右上角的「关于校园地图」，添加时请备注班级和来意。[GitHub 主页](https://github.com/NemoArce2007)
+
+## 赞助商
+
+感谢**御三家**为本站提供域名解析和代码托管支持。御三家提供 GPT、Claude、Gemini、Grok 等海外 AI 会员代充服务。[御三家](https://yu3jia.top/)
+
+## 参与贡献
+
+特别欢迎有过**人工智能社、航模社、摄影社**经历的同学来补充校园素材。实景照片、航拍画面、建筑外立面与屋顶参考、点位名称和校内步道纠正都欢迎。提交素材时可以附上拍摄时间、拍摄方向和楼栋名称，方便和现有地图对照。[提 Issue](https://github.com/NemoArce2007/shsbnu-campus-map/issues/new/choose) · [提交 PR](https://github.com/NemoArce2007/shsbnu-campus-map/pulls)
+
+如果这个项目对你有用，也欢迎在 GitHub 点个 Star。[给项目点 Star](https://github.com/NemoArce2007/shsbnu-campus-map)
+
+### 提交 PR
+
+1. 说明改了什么，以及涉及哪些楼栋、点位或功能。
+2. 附上修改前和修改后的桌面端截图。对比地图场景时，尽量使用相同的窗口尺寸、视角和缩放比例。
+3. 预估风险和影响，例如对其他地点标注、页面交互、移动端显示或渲染性能的影响。
+
+## 数据和比例
+
+- `src/data/osm.json` 是 2026 年 12 月 8 日核对使用的 OSM 路、面数据，保留要素编号和相关标签。`points` 为 Web Mercator 19 级局部像素坐标，原点为 `(110492793, 50831738)`。Three.js 以校区纬度换算相对米制比例。
+- `src/data/campus.ts` 管理场景坐标、点位名称、别称和证据链接。食堂、学生宿舍、科创楼、科学楼等点位采用核对后的名称。校方及校友确认信息与 OSM 原始标签分开保存。
+- `src/map/campusScene.ts` 生成地面和环境。`campusBuildings.ts` 逐栋建模并绘制校园外围的铁栏杆与矮墙，墙砖、板材和玻璃纹理由程序生成。
+- 页眉用校方视觉形象识别手册 A1-06 的中英文简称横式标准组合，浏览器图标使用 A1-01 校徽。界面以 A2-01 标准蓝 `#0055A0` 为主，配合 A2-02 的深蓝 `#14326E` 和天蓝 `#46B9EB`。
+- 3D 模型和地点索引所需数据随应用提供。WebGL 不可用时可以查看平面核对图和地点索引。
+
+© OpenStreetMap 贡献者，数据采用 ODbL 许可。[OSM 许可与署名](https://www.openstreetmap.org/copyright)
+
+[学校官网](https://www.shsbnu.net/) · [OSM 校园范围](https://www.openstreetmap.org/way/556779106) · [720 云校园实景](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817)
+
+## 建筑外观核对
+
+| 建筑 | 模型参考 |
+| --- | --- |
+| 学生食堂 | 外景可核对红砖、深框横窗、浅色腰线、东端玻璃楼梯间与低层玻璃框架。[校方餐厅介绍](https://www.shsbnu.net/html/1/news/202006/n3071.html) · [720 云食堂和羽毛球场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=51018671) |
+| 学生宿舍 | 校方照片与操场全景能对上灰白板面、蓝灰横窗、黄绿色百叶、深灰基座和屋顶机房。[校方宿舍介绍](https://www.shsbnu.net/html/1/news/202006/n3072.html) · [720 云操场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817) |
+| 质朴楼 | 核对临羽毛球场的砖红墙、灰石基座、独立窗和箱形入口雨棚。[720 云羽毛球场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=51018671) |
+| 教工宿舍 | 按操场侧全景表现橘红墙、浅灰窗带与五排窗，按卫星影像建模两翼灰色坡顶。[720 云操场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817) |
+| 博学楼、学术报告厅与笃志会堂 | 校园实景可定位博学楼红砖入口、灰石台基和玻璃门。报告厅按校友确认留出与博学楼之间的室外间距，北侧与质朴楼大致齐平。[720 云博学楼入口](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100813) |
+| 体育馆 | 操场侧砖墙、灰石基座、窄高竖窗见于全景，浅拱白顶与屋面走向按卫星影像建模。[720 云操场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817) · [校方体育场馆介绍](https://www.shsbnu.net/html/1/news/202006/n3081.html) |
+| 艺术宫、科学楼 | 白色折角板面、绿色题字和金属玻璃连体参考校方艺术宫照片。科学楼屋面依据卫星图分色，银白圆顶依据天文馆资料建模。[艺术宫外观](https://www.shsbnu.net/upload_dir/editor/201304/20130424152957895.jpg) · [校方天文馆](https://www.shsbnu.net/html/1/news/202005/n3067.html) |
+| 科创楼 | 绿色长屋面与银灰短跨可从卫星图中辨认。活动照片主要提供室内与用途证据，侧立面采用简化建模。[北师大科创中心报道](https://news.bnu.edu.cn/zx/xzdt/baa7cbdd09334756bce33b7abf30b473.htm) |
+| 学校大门 | 从新街口外大街看，深色磨光石柱夹着栏门，南侧是带金色题字的校名墙。[北师大校工会校门照片](https://gh.bnu.edu.cn/xw/4cb493f187d74409bc2a26686545271c.html) · [720 云校门外景](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100849) |
+| 翠湖桥 | 浅拱石桥、浅色桥栏和两端步道见于实景。桥位和尺寸按实景与 OSM 水面近似定位。[校方校园十景](https://www.shsbnu.net/html/1/news/202006/n3073.html) · [720 云中心花园](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100852) |
+
+屋顶布局采用 2026 年 1 月 11 日 Esri／Vantor 卫星影像校对。楼高、不可见立面、围栏分段和材质规格仍是估算。来源照片与全景仅用于对照，运行时使用本地生成的建筑模型。
+
+## 许可
+
+项目源代码采用 MIT 许可。OpenStreetMap 数据继续采用 ODbL 1.0 许可，相关署名见上文。校方视觉标志、第三方品牌标志和作者微信二维码保留各自权利。[MIT 许可证](LICENSE) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+
+## 致谢
+
+感谢**北师大二附中人工智能交叉实验室**。
