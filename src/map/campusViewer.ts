@@ -43,8 +43,8 @@ const exteriorViews = new Map(Object.entries({
 }))
 const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7]])
 const monumentViews = new Map(Object.entries({
-  // Approach from the path between the stone and 博学楼 to see the inscription.
-  'motto-stone': { direction: new THREE.Vector3(-0.06, 0.9, -1), elevation: 0.95, zoom: 18, distance: 7.6 },
+  // Look over 博学楼 from the north so the inscription is visible at the normal orbit radius.
+  'motto-stone': { direction: new THREE.Vector3(-0.28, 2.72, -1), elevation: 0.95, zoom: 18 },
   'three-sails': { direction: new THREE.Vector3(-0.55, 0.99, 1), elevation: 1.91, zoom: 8.8 },
 }))
 const [west, north] = toWorld([mapBounds.west, mapBounds.north])
@@ -151,9 +151,9 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     schedule()
   }
 
-  function move(target: THREE.Vector3, zoom: number, animate = true, direction?: THREE.Vector3, distance?: number): void {
+  function move(target: THREE.Vector3, zoom: number, animate = true, direction?: THREE.Vector3): void {
     const offset = camera.position.clone().sub(controls.target)
-    const arrival = (direction ?? offset).clone().setLength(distance ?? offset.length())
+    const arrival = direction ? direction.clone().setLength(offset.length()) : offset
     const sceneZoom = THREE.MathUtils.clamp(zoom, controls.minZoom, controls.maxZoom)
     if (animate && !reducedMotion.matches) {
       flight = {
@@ -179,7 +179,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     const zoom = monument?.zoom ?? closeUpZoom.get(place.id) ?? (place.category === 'ground' ? 1.75 : 2.25)
     const direction = view === 'orbit' ? monument?.direction ?? exteriorViews.get(place.id) : undefined
     controls.maxZoom = Math.max(mapMaxZoom, zoom * 1.15)
-    move(atHeight(place.at, elevation), zoom, animate, direction, monument?.distance ?? orbit.length())
+    move(atHeight(place.at, elevation), zoom, animate, direction)
   }
 
   function setMode(next: ViewMode): void {
@@ -384,9 +384,9 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
         const highlight = selectionOutlines.get(place.id)
         if (highlight) highlight.visible = true
         focus(place)
-      } else if (view === 'orbit' && previous && monumentViews.get(previous.id)?.distance) {
+      } else if (controls.maxZoom > mapMaxZoom) {
         controls.maxZoom = mapMaxZoom
-        move(controls.target.clone(), camera.zoom, true, orbit, orbit.length())
+        move(controls.target.clone(), camera.zoom, true, orbit)
       }
       schedule()
     },
