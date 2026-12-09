@@ -357,14 +357,14 @@ export const places: Place[] = [
     id: 'motto-stone', name: '校训石', category: 'facility', tone: 'garden',
     area: '中心花园北侧', at: mottoStonePosition, height: 1.75, priority: 14,
     aliases: ['校训', '笃志博学质朴方正'],
-    description: '位于中心花园北侧、祖冲之亭西边。石上刻有「笃志、博学、质朴、方正」的校训。',
+    description: '位于中心花园北侧、祖冲之亭西边。岩石右侧刻着四列绿色竖字，自右向左读作「笃志、博学、质朴、方正」。',
     sources: [campusScenery],
   },
   {
     id: 'three-sails', name: '三色帆', category: 'facility', tone: 'garden',
-    area: '中心花园 · 主步道西侧', at: sailsPosition, height: 3.7, priority: 15,
+    area: '中心花园 · 主步道西侧', at: sailsPosition, height: 4, priority: 15,
     aliases: ['三色帆雕塑', '三帆'],
-    description: '位于翠湖桥西南方向、园内石阶附近。校方将这组帆形雕塑与学生德智体全面成长相联系。',
+    description: '位于翠湖桥西南方向、园内石阶附近。三片高低错落的弧形金属网构成帆面，寓意学生德智体全面成长。',
     sources: [{ title: '校方三色帆雕塑介绍', href: 'https://3w.shsbnu.net/cms/832/sdmh/news/2013-04/n22284.shtml' }, campusScenery],
   },
   {

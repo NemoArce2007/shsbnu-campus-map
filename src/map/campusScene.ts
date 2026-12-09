@@ -6,6 +6,7 @@ import {
   southeastFootprints, ways, westGardenWater, westGardenWaterIsland, type Point,
 } from '../data/campus'
 import { atHeight, centroid, circle, clipPolygon, distance, inset, mix, openRing, outline, rectangle, ribbon, roadSurface, solid, surface } from './geometry'
+import { addGardenMonuments } from './gardenMonuments'
 import { addPlazaFlag } from './plazaFlag'
 
 function material(color: string, roughness = 0.84): THREE.MeshStandardMaterial {
@@ -24,7 +25,7 @@ const colors = {
   park: '#94a972', parkDark: '#859d68', gardenPaving: '#cdbfa8', golfFringe: '#779668', golfTurf: '#69945f',
   water: '#4f91a2', shore: '#bec3a3',
   bridgeStone: '#dbcebb', bridgeDeck: '#c3b09e',
-  footstep: '#d0cabe', mottoStone: '#b7a88b',
+  footstep: '#d0cabe',
   tree1: '#668753', tree2: '#7c9b5d', tree3: '#96ac68', bark: '#96876b',
   pavilion: '#345b57', pavilionBase: '#b5ad8e', pavilionPost: '#80443b',
 }
@@ -336,43 +337,7 @@ export function createCampusScene() {
   map.add(pavilionRoof)
   mark(pavilionRoof, 'pavilion')
 
-  const mottoStone = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), finish('mottoStone'))
-  mottoStone.position.copy(atHeight(mottoStonePosition, 0.83))
-  mottoStone.scale.set(1.87, 0.88, 0.94)
-  mottoStone.rotation.set(-0.13, 0.28, 0.11)
-  mottoStone.castShadow = true
-  mottoStone.receiveShadow = true
-  map.add(mottoStone)
-  mark(mottoStone, 'motto-stone')
-
-  const sailMetal = new THREE.MeshStandardMaterial({
-    color: '#86948e', roughness: 0.5, metalness: 0.2, wireframe: true, side: THREE.DoubleSide,
-  })
-  for (const sail of [
-    { x: -1.36, z: 0.16, width: 2.18, height: 2.72, yaw: -0.29 },
-    { x: 0.12, z: 0, width: 2.88, height: 3.53, yaw: 0.16 },
-    { x: 1.38, z: -0.52, width: 2.17, height: 2.34, yaw: 0.62 },
-  ]) {
-    const shape = new THREE.PlaneGeometry(1, 1, 9, 12)
-    const vertices = shape.getAttribute('position')
-    for (let i = 0; i < vertices.count; i++) {
-      const across = vertices.getX(i)
-      const up = vertices.getY(i) + 0.5
-      const taper = (1 - up) ** 1.18
-      const bow = Math.sin(up * Math.PI) * (1 - 4 * across ** 2)
-      vertices.setXYZ(i,
-        sail.width * (across * taper - 0.27 * up + 0.08 * bow),
-        sail.height * up + 0.23 * (1 - 4 * across ** 2) * (1 - up),
-        0.53 * bow,
-      )
-    }
-    shape.computeVertexNormals()
-    const mesh = new THREE.Mesh(shape, sailMetal)
-    mesh.position.copy(atHeight(sailsPosition, 0.15)).add(new THREE.Vector3(sail.x, 0, sail.z))
-    mesh.rotation.y = sail.yaw
-    map.add(mesh)
-    mark(mesh, 'three-sails')
-  }
+  addGardenMonuments(map, mark)
 
   let seed = 2064
   const random = () => {
@@ -432,7 +397,7 @@ export function createCampusScene() {
   const gardenTrees: Point[] = [
     [582, 291], [610, 288], [641, 283], [678, 288], [701, 302], [792, 283], [804, 307], [807, 346],
     [766, 363], [788, 358], [713, 490], [686, 486], [661, 485], [599, 504], [590, 463], [590, 426],
-    [595, 378], [598, 348], [621, 360], [635, 383], [681, 366], [708, 383], [704, 408], [681, 465], [699, 452],
+    [595, 378], [598, 348], [621, 360], [635, 383], [681, 366], [714, 394], [704, 408], [681, 465], [699, 452],
   ]
   for (const [index, point] of gardenTrees.entries()) tree(point, 0.85 + random() * 0.42, index % 3)
   for (const [index, point] of ([[91, 643], [95, 603], [88, 545], [87, 491], [74, 433], [73, 389], [967, 143], [974, 170], [966, 205], [975, 367], [975, 413], [978, 455], [978, 493], [364, 698], [391, 705], [415, 708], [422, 681], [420, 648], [682, 652], [715, 637]] as Point[]).entries()) {
