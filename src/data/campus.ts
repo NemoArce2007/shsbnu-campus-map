@@ -16,6 +16,7 @@ export interface Place {
   priority: number
   description: string
   aliases?: string[]
+  interior?: string[]
   panorama?: number
   sources: Source[]
 }
@@ -48,6 +49,82 @@ export const campusFence: Point[] = [
 ]
 export const bridgeLandings: [Point, Point] = [[728, 315], [735, 342]]
 
+// The survey resolves the ends of the southern buildings and the paths between them.
+// The raw OSM ways remain available for attribution and comparison.
+const [, , , scienceCorner, artWest, artNorthwest, artNortheast, artShoulder, artEast, artSoutheast] = footprint(665145010)
+const artSouthwest: Point = [
+  artWest[0] + (scienceCorner[0] - artWest[0]) * (artSoutheast[1] - artWest[1]) / (scienceCorner[1] - artWest[1]),
+  artSoutheast[1],
+]
+export const southeastFootprints = {
+  innovation: [[435, 566], [438, 613], [687, 600], [684, 555]],
+  science: [
+    [725, 530], [771, 528], [790, 510], [854, 503], artSouthwest, artSoutheast,
+    [940, 592], [783, 599], [782, 590], [729, 592],
+  ],
+  art: [artSouthwest, artWest, artNorthwest, artNortheast, artShoulder, artEast, artSoutheast],
+} satisfies Record<string, Point[]>
+export const observatoryPosition: Point = [780, 546]
+export const southCourt: Point[] = [
+  [545, 532], [575, 515], [697, 510], [729, 486], [827, 482], [830, 499], [781, 512],
+  [771, 528], [725, 530], [729, 592], [782, 590], [783, 601], [710, 605],
+  [705, 585], [686, 586], [684, 555], [545, 561],
+]
+
+// The alumni plan identifies the use of the individual garden areas. The survey
+// ties their paths and edges to the surrounding buildings and the existing bridge.
+export const gardenFootprint: Point[] = [
+  [565, 269], [613, 267], [617, 275], [712, 269], [729, 260], [772, 258],
+  [775, 271], [801, 269], [810, 349], [817, 376], [824, 380], [829, 481],
+  [735, 488], [729, 505], [698, 509], [584, 515], [575, 506],
+]
+export const gardenJunction: Point = [729, 381]
+export const golfGreen: Point[] = [
+  [742, 388], [811, 384], [817, 390], [822, 477], [739, 484], [734, 403],
+]
+export const longPavilionRing: [Point, Point, Point, Point] = [
+  [644.5, 457.4], [672.5, 436.4], [679.5, 445.6], [651.5, 466.6],
+]
+
+// The alumni drawing shows a separate pool to the west and a channel under the bridge.
+const cuihuLake = footprint(1488785340)
+export const cuihuWater: Point[] = [
+  ...cuihuLake.slice(0, 5),
+  [709, 322], [701, 322], [694, 325], [689, 330], [685, 330], [682, 323], [676, 319],
+  [670, 320], [667, 323], [669, 327], [673, 330], [677, 335], [685, 339], [696, 337], [706, 331],
+  ...cuihuLake.slice(5, -1),
+]
+export const westGardenWater: Point[] = [
+  [617, 307], [611, 311], [608, 316], [607, 335], [612, 340], [619, 342], [621, 359],
+  [615, 364], [614, 373], [620, 384], [624, 386], [629, 385], [631, 382], [626, 374],
+  [625, 367], [629, 364], [642, 365], [652, 362], [656, 357], [656, 347], [652, 339],
+  [646, 336], [625, 335], [618, 333], [619, 318], [624, 312], [622, 308],
+]
+export const westGardenWaterIsland: Point[] = [[630, 342], [642, 342], [646, 348], [646, 355], [643, 357], [632, 357]]
+export const mottoStonePosition: Point = [677, 288]
+export const sailsPosition: Point = [703, 362]
+
+// Open runs leave a break where the footstones meet the main paved walk.
+export const gardenStepPaths: Point[][] = [
+  [
+    [573, 297], [594, 297], [621, 296], [635, 299], [649, 307], [655, 313], [657, 330],
+    [661, 338], [666, 347], [675, 354], [683, 360], [688, 367], [688, 375], [691, 382], [694, 388], [692, 397],
+  ],
+  [
+    [690, 407], [686, 417], [677, 427], [666, 435], [656, 443], [647, 453], [639, 463], [629, 471],
+    [621, 482], [614, 488], [603, 489], [590, 490], [578, 491],
+  ],
+  [[788, 349], [796, 354], [804, 357], [811, 358]],
+]
+export const gardenPaths: { points: Point[]; width: number }[] = [
+  { points: [[722, 254], [724, 288], bridgeLandings[0]], width: 2.08 },
+  { points: [bridgeLandings[1], [732, 361], gardenJunction, [727, 420], [730, 455], [732, 483], [731, 512]], width: 2.16 },
+  { points: [gardenJunction, [775, 378], [813, 376], [831, 380]], width: 2.24 },
+  { points: [[624, 513], [634, 496], [639, 478], [648, 462], [663, 451], [676, 441], [693, 437], [711, 433], [727, 420]], width: 1.58 },
+  { points: [[567, 400], [605, 399], [630, 400], [652, 395], [672, 397], [688, 403], [695, 415], [693, 428], [690, 437]], width: 1.24 },
+  { points: [[652, 395], [657, 384], [664, 376], [666, 367], [663, 357], [663, 351]], width: 0.92 },
+]
+
 const metersPerPixel = 40075016.686 * Math.cos(39.95866 * Math.PI / 180) / (256 * 2 ** 19)
 
 export function toWorld([x, z]: Point): Point {
@@ -69,11 +146,17 @@ export const osmWay = (id: number): string => 'https://www.openstreetmap.org/way
 export const panoramaUrl = (id: number): string => 'https://www.720yun.com/t/ffvkshrlg1q?scene_id=' + id
 export const campusPanorama = panoramaUrl(50100817)
 export const school = 'https://www.shsbnu.net/'
+const campusScenery: Source = { title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }
+const campusSurvey: Source = {
+  title: '校友 Metashape 室外实测图',
+  href: 'https://github.com/NemoArce2007/shsbnu-campus-map/issues/2',
+}
 
 export const mapSources: Source[] = [
   { title: 'OpenStreetMap 校园轮廓', href: osmWay(556779106) },
   { title: '720 云校园实景', href: campusPanorama },
   { title: '北京师大二附中官网', href: school },
+  campusSurvey,
   { title: 'Esri／Vantor 影像日期', href: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=116.3661%2C39.9586&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=1&mapExtent=116.36468%2C39.95782%2C116.36756%2C39.95966&imageDisplay=1140%2C870%2C96&returnGeometry=false&f=pjson' },
 ]
 
@@ -83,6 +166,7 @@ export const places: Place[] = [
     area: '校园西北侧', at: [205, 78], height: 11.8, priority: 2,
     aliases: ['餐厅', '饭堂'],
     description: '食堂位于林荫道北侧，东邻户外羽毛球场。暖红砖面、深色横窗、浅色腰线和东端玻璃楼梯间均可在校方视频和实景中对照。',
+    interior: ['点餐区', '就餐区'],
     panorama: 51018671,
     sources: [{ title: '学校餐厅', href: school + 'html/1/news/202006/n3071.html' }, { title: 'OSM 建筑轮廓', href: osmWay(1474663061) }],
   },
@@ -95,24 +179,27 @@ export const places: Place[] = [
   },
   {
     id: 'innovation', name: '科创楼', category: 'building', tone: 'study',
-    area: '体育馆南侧', at: [568, 585], height: 14.6, priority: 3,
+    area: '体育馆南侧', at: [562, 584], height: 14.6, priority: 3,
     aliases: ['科创中心', '机器人实验室', '航空航天实验室'],
-    description: '体育馆南侧的长楼，也称科创中心。模型按影像区分银灰色短跨和深绿色屋面长段。侧立面细节采用简化建模。',
-    sources: [{ title: '北师大科创中心报道', href: 'https://news.bnu.edu.cn/zx/xzdt/baa7cbdd09334756bce33b7abf30b473.htm' }, { title: 'OSM 建筑轮廓', href: osmWay(665145007) }],
+    description: '体育馆南侧的长楼，也称科创中心。东端与科学楼隔着铺装通道。屋顶西段为银灰色，东段为深绿色。',
+    interior: ['畅飞工作室与智飞工作室', '加工坊'],
+    sources: [{ title: '北师大科创中心报道', href: 'https://news.bnu.edu.cn/zx/xzdt/baa7cbdd09334756bce33b7abf30b473.htm' }, campusSurvey, { title: 'OSM 建筑轮廓', href: osmWay(665145007) }],
   },
   {
     id: 'science', name: '科学楼', category: 'building', tone: 'study',
     area: '校园东南侧', at: [856, 563], height: 20.7, priority: 4,
     aliases: ['科学实验', '生物实验室', '物理实验室', '化学实验室'],
-    description: '中心花园东南侧的教学建筑。绿色屋面、浅色凸起体块与天文馆银白圆顶可从影像中辨认。外墙窗组采用近似建模。',
+    description: '中心花园东南侧的教学建筑。西翼屋顶有银白色天文圆顶，楼西侧的铺装通道连向花园南侧。',
+    interior: ['化学实验室', '化学准备室'],
     panorama: 50100832,
-    sources: [{ title: '学校天文馆', href: school + 'html/1/news/202005/n3067.html' }, { title: 'OSM 建筑轮廓', href: osmWay(665145010) }],
+    sources: [{ title: '学校天文馆', href: school + 'html/1/news/202005/n3067.html' }, campusSurvey, { title: 'OSM 建筑轮廓', href: osmWay(665145010) }],
   },
   {
     id: 'boxue', name: '博学楼', category: 'building', tone: 'study',
     area: '中心花园北侧', at: [682, 181], height: 22.1, priority: 1,
     aliases: ['教学楼'],
     description: '北侧长楼与东翼连成一体。面向中心花园的入口可在全景里看到红砖、灰石基座、玻璃门、入口雨棚和台阶。',
+    interior: ['公用教室', '会议室与接待室', '校友会'],
     panorama: 50100813,
     sources: [{ title: '校方博学楼资料', href: 'https://3w.shsbnu.net/cmsWebsiteAction.fo?columnid=424&method=sdmhList' }, { title: 'OSM 建筑轮廓', href: osmWay(665144997) }],
   },
@@ -120,6 +207,7 @@ export const places: Place[] = [
     id: 'zhipu', name: '质朴楼', category: 'building', tone: 'study',
     area: '林荫道北侧', at: [657, 66], height: 14.3, priority: 9,
     description: '林荫道北侧的独立长楼。面向羽毛球场的西端可辨认出暖砖红墙、灰石基座、独立矩形窗和箱形雨棚。',
+    interior: ['教学演示厅（图示 100 座）', '医务室'],
     panorama: 50100846,
     sources: [{ title: '720 云羽毛球场外景', href: panoramaUrl(51018671) }, { title: 'OSM 建筑轮廓', href: osmWay(665145004) }],
   },
@@ -127,7 +215,8 @@ export const places: Place[] = [
     id: 'gym', name: '体育馆', category: 'building', tone: 'sport',
     area: '操场与中心花园之间', at: [478, 426], height: 15.5, priority: 6,
     aliases: ['篮球馆', '羽毛球馆', '创艺空间'],
-    description: '操场一侧可辨认出砖墙、灰石基座和高竖窗，顶部是浅白色浅拱屋面。馆内设篮球馆和地下羽毛球馆。',
+    description: '操场一侧可辨认出砖墙、灰石基座和高竖窗，顶部是浅白色浅拱屋面。',
+    interior: ['篮球馆与地下羽毛球馆', '乒乓球馆与体操房', '看台'],
     panorama: 50100843,
     sources: [{ title: '校方体育场馆介绍', href: school + 'html/1/news/202006/n3081.html' }, { title: '720 云操场外景', href: campusPanorama }, { title: 'OSM 建筑轮廓', href: osmWay(665145000) }],
   },
@@ -136,6 +225,7 @@ export const places: Place[] = [
     area: '中心花园东侧', at: [895, 441], height: 16.4, priority: 11,
     aliases: ['艺术宫展廊'],
     description: '科学楼北端的白色折角楼体，外墙有绿色题字，花园侧连接银灰金属与玻璃的低体块。屋顶白边与深绿色内区可在影像中辨认。',
+    interior: ['一层艺术活动厅', '二层艺术报告厅（图示 300 座）'],
     sources: [{ title: '校方艺术宫外景照', href: school + 'upload_dir/editor/201304/20130424152957895.jpg' }],
   },
   {
@@ -157,16 +247,16 @@ export const places: Place[] = [
     id: 'garden', name: '中心花园', category: 'ground', tone: 'garden',
     area: '博学楼南侧', at: [679, 404], height: 1.8, priority: 7,
     aliases: ['小花园'],
-    description: '博学楼、科学楼和体育馆之间的绿地。北侧有翠湖、石桥和祖冲之亭，西南侧有花园连廊，东侧有高尔夫练习区。',
+    description: '博学楼、科学楼和体育馆之间的绿地。北侧有校训石、祖冲之亭和翠湖，西侧有独立水景和分段石阶。三色帆雕塑在园内步道旁，长亭在西南侧，高尔夫练习区在东南侧。',
     panorama: 50100852,
-    sources: [{ title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }, { title: 'OSM 绿地轮廓', href: osmWay(1488785339) }],
+    sources: [campusScenery, campusSurvey, { title: 'OSM 绿地轮廓', href: osmWay(1488785339) }],
   },
   {
     id: 'garden-golf', name: '高尔夫练习区', category: 'ground', tone: 'sport',
-    area: '中心花园东侧 · 艺术宫西侧', at: [796, 407], height: 1.2, priority: 16,
+    area: '中心花园东南侧 · 艺术宫西侧', at: [778, 436], height: 1.2, priority: 16,
     aliases: ['高尔夫球场', '室外高尔夫', '果岭'],
-    description: '位于翠湖南侧、艺术宫西侧。校方体育场馆介绍记载本部有室外高尔夫练习场。此处点位按校友标注，场地边界和设施布置待核对。',
-    sources: [{ title: '校方体育场馆介绍', href: school + 'html/1/news/202006/n3081.html' }],
+    description: '位于翠湖南侧、艺术宫西侧。场地按校友平面图与室外实测图近似绘制，西、北两侧邻接中心花园步道。',
+    sources: [{ title: '校方体育场馆介绍', href: school + 'html/1/news/202006/n3081.html' }, campusSurvey],
   },
   {
     id: 'square', name: '方正广场', category: 'ground', tone: 'garden',
@@ -215,6 +305,7 @@ export const places: Place[] = [
     area: '质朴楼东侧', at: [876, 72], height: 18.1, priority: 10,
     aliases: ['报告厅甬道', '讲座'],
     description: '报告厅位于质朴楼东侧，与博学楼之间留有室外间距。靠校园北边界的一侧大致与质朴楼对齐。720 云提供甬道和厅内全景。',
+    interior: ['报告厅（图示 200 座）'],
     panorama: 50100848,
     sources: [{ title: '校方报告厅活动照', href: school + 'html/1/news/20260330/n5026.html' }, { title: '720 云厅内场景', href: panoramaUrl(50100847) }],
   },
@@ -223,6 +314,7 @@ export const places: Place[] = [
     area: '博学楼东翼', at: [883, 303], height: 14.9, priority: 19,
     aliases: ['笃志学堂', '宣讲厅'],
     description: '博学楼东翼的宣讲空间。可打开「笃志会堂宣讲厅」全景。',
+    interior: ['会堂（图示 700 座）'],
     panorama: 50100820,
     sources: [{ title: '校方活动报道', href: 'https://3w.shsbnu.net/cms/832/sdmh/news/2021-11/n44993.shtml' }],
   },
@@ -235,7 +327,7 @@ export const places: Place[] = [
   },
   {
     id: 'observatory', name: '天文馆', category: 'facility', tone: 'study',
-    area: '科学楼屋顶', at: [780, 539], height: 25.7, priority: 13,
+    area: '科学楼西翼屋顶', at: observatoryPosition, height: 25.7, priority: 13,
     aliases: ['天文圆顶', '天文台'],
     description: '科学楼屋顶的圆顶观测设施。校方天文社照片与卫星图上的圆顶可互相参照。',
     sources: [{ title: '校方天文馆介绍', href: school + 'html/1/news/202005/n3067.html' }],
@@ -244,8 +336,8 @@ export const places: Place[] = [
     id: 'pond', name: '翠湖（碧池）', category: 'facility', tone: 'garden',
     area: '中心花园东北角', at: [753, 324], height: 0.9, priority: 21,
     aliases: ['水池', '池塘'],
-    description: '中心花园中的水景，祖冲之亭在北侧，石桥跨过西侧水面。',
-    sources: [{ title: 'OSM 水面轮廓', href: osmWay(1488785340) }, { title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }],
+    description: '中心花园东北侧的水景，祖冲之亭在北侧。西侧水道从翠湖桥下伸向园内，走向参考校友平面图。',
+    sources: [{ title: 'OSM 水面轮廓', href: osmWay(1488785340) }, campusScenery],
   },
   {
     id: 'bridge', name: '翠湖桥', category: 'facility', tone: 'garden',
@@ -262,11 +354,25 @@ export const places: Place[] = [
     sources: [{ title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }, { title: 'OSM 亭子轮廓', href: osmWay(1491379803) }],
   },
   {
-    id: 'garden-veranda', name: '花园连廊', category: 'facility', tone: 'garden',
-    area: '中心花园西南侧 · 体育馆东侧', at: [634, 455], height: 1.2, priority: 18,
-    aliases: ['连廊式亭子', '廊亭'],
-    description: '位于体育馆东侧、科创楼北侧。点位按校友圈出的范围近似定位，连廊走向和长度待核对。',
-    sources: [{ title: '720 云方正广场朝花园的视角', href: panoramaUrl(50100821) }, { title: '720 云科学楼门口预览', href: panoramaUrl(50100832) }],
+    id: 'motto-stone', name: '校训石', category: 'facility', tone: 'garden',
+    area: '中心花园北侧', at: mottoStonePosition, height: 1.75, priority: 14,
+    aliases: ['校训', '笃志博学质朴方正'],
+    description: '位于中心花园北侧、祖冲之亭西边。岩石右侧刻着四列绿色竖字，自右向左读作「笃志、博学、质朴、方正」。',
+    sources: [campusScenery],
+  },
+  {
+    id: 'three-sails', name: '三色帆', category: 'facility', tone: 'garden',
+    area: '中心花园 · 主步道西侧', at: sailsPosition, height: 4, priority: 15,
+    aliases: ['三色帆雕塑', '三帆'],
+    description: '位于翠湖桥西南方向、园内石阶附近。三片高低错落的弧形金属网构成帆面，寓意学生德智体全面成长。',
+    sources: [{ title: '校方三色帆雕塑介绍', href: 'https://3w.shsbnu.net/cms/832/sdmh/news/2013-04/n22284.shtml' }, campusScenery],
+  },
+  {
+    id: 'garden-veranda', name: '长亭', category: 'facility', tone: 'garden',
+    area: '中心花园西南侧', at: [662, 451.5], height: 3.7, priority: 18,
+    aliases: ['长廊', '花园连廊', '连廊式亭子', '廊亭'],
+    description: '校友平面图标为「长廊」。沿花园西南侧弯道由西南伸向东北，向东接往高尔夫练习区的主步道。亭顶、立柱和尺寸按示意建模。',
+    sources: [campusSurvey],
   },
   {
     id: 'storage', name: '体育用品库', category: 'facility', tone: 'sport',

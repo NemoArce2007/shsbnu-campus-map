@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { campusFence, footprint, type Point } from '../data/campus'
+import { campusFence, footprint, longPavilionRing, observatoryPosition, southeastFootprints, type Point } from '../data/campus'
 import { atHeight, distance, inset, mix, openRing, ribbon, surface } from './geometry'
 import { createBuildings, wallFaces } from './buildingDetails'
 
@@ -211,8 +211,8 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   steps(gym[3], 0.44, 7.31, 2.29, 3)
   addGymRoof(gymRing, model)
 
-  // 科创楼's rooftop bands are resolved in the satellite image. The exterior joinery is kept simple.
-  const innovation = block('innovation', footprint(665145007), 13.8, { wall: 'diningBrick', roof: 'greenMembrane' })
+  const innovationRing = southeastFootprints.innovation
+  const innovation = block('innovation', innovationRing, 13.8, { wall: 'diningBrick', roof: 'greenMembrane' })
   for (const wall of innovation) {
     strip(wall, 0.67, 1.18, 'granite')
     strip(wall, 5.90, 0.12, 'ivory')
@@ -221,18 +221,21 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
     windows(wall, { interval: 2.93, levels: [11.72], width: 2.62, height: 1.68, style: { glass: 'glassBlue', frame: 'anodized', panes: 2 } })
   }
   parapet(innovation, 13.8, 'cement', 'flashing')
-  roofStep([[443, 571], [515, 567], [517, 607], [446, 611]], 14.72, 13.81, 'metalDeck', 'anodized', 'innovation')
-  roofStep([[526, 566], [690, 558], [692, 596], [529, 604]], 13.85, 13.8, 'foliageRoof', 'cement', 'innovation')
-  for (let u = 0.1; u < 1; u += 0.16) {
-    group.add(ribbon([mix([444, 572], [515, 568], u), mix([446, 609], [517, 605], u)], 0.065, 14.755, finish('flashing')))
+  const [innovationNW, innovationSW, innovationSE, innovationNE] = innovationRing
+  const innovationRoof = (u: number, v: number): Point =>
+    mix(mix(innovationNW, innovationNE, u), mix(innovationSW, innovationSE, u), v)
+  const roofBand = (from: number, to: number): Point[] => [
+    innovationRoof(from, 0.09), innovationRoof(to, 0.09),
+    innovationRoof(to, 0.91), innovationRoof(from, 0.91),
+  ]
+  roofStep(roofBand(0.025, 0.314), 14.72, 13.81, 'metalDeck', 'anodized', 'innovation')
+  roofStep(roofBand(0.355, 0.967), 13.85, 13.8, 'foliageRoof', 'cement', 'innovation')
+  for (let u = 0.056; u < 0.314; u += 0.047) {
+    group.add(ribbon([innovationRoof(u, 0.125), innovationRoof(u, 0.875)], 0.065, 14.755, finish('flashing')))
   }
 
-  const [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11] = footprint(665145010)
-  const split = mix(s4, s3, (s9[1] - s4[1]) / (s3[1] - s4[1]))
-  const artsRing = [split, s4, s5, s6, s7, s8, s9]
-  const scienceRing = [s0, s1, s2, s3, split, s9, s10, s11]
-  const science = block('science', scienceRing, 19.86, { wall: 'scienceBrick', roof: 'greenMembrane' })
-  for (const faceIndex of [0, 1, 2, 5, 6, 7]) {
+  const science = block('science', southeastFootprints.science, 19.86, { wall: 'scienceBrick', roof: 'greenMembrane' })
+  for (const faceIndex of [0, 1, 2, 5, 6, 8, 9]) {
     const wall = science[faceIndex]
     strip(wall, 0.77, 1.42, 'granite')
     for (const y of [4.53, 7.38, 10.24, 13.10, 15.96, 18.83]) strip(wall, y, 0.13, 'flashing', 0, 1, 0.22)
@@ -242,13 +245,14 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   canopy(science[2], 0.59, 6.07, 2.04, 3.23, 'metalDeck', 'anodized', 0.3)
   steps(science[2], 0.59, 6.74, 1.97, 3)
   parapet(science, 19.86, 'cement', 'flashing')
-  roofStep([[738, 524], [802, 520], [803, 570], [741, 573]], 20.63, 19.87, 'grayRoof', 'cement', 'science')
-  roofStep([[819, 500], [885, 495], [888, 542], [822, 547]], 21.38, 19.87, 'silverRoof', 'lightPanel', 'science')
+  roofStep([[734, 534], [774, 533], [794, 517], [804, 570], [737, 577]], 20.63, 19.87, 'grayRoof', 'cement', 'science')
+  roofStep([[814, 513], [883, 504], [886, 548], [820, 553]], 21.38, 19.87, 'silverRoof', 'lightPanel', 'science')
   for (const [point, rotation] of ([[[893, 549], 0.06], [[925, 562], 0.04], [[834, 586], 0.04]] as [Point, number][])) {
     model.boxAt(point, 20.24, 1.12, 0.72, 0.68, 'flashing', rotation)
   }
   addObservatory(model)
 
+  const artsRing = southeastFootprints.art
   const art = block('art', artsRing, 15.62, { wall: 'lightPanel', roof: 'foliageRoof' })
   roofStep(inset(artsRing, 0.995), 15.91, 15.62, 'lightPanel', 'ivory', 'art')
   roofStep(inset(artsRing, 0.91), 15.947, 15.91, 'foliageRoof', 'foliageRoof', 'art')
@@ -261,6 +265,18 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
     strip(face, 3.18, 0.44, 'ivory', 0, 1, 0.42, 0.17)
     for (let u = 0.11; u < 0.97; u += 0.2) onWall(face, u, 4.02, 0.19, 7.94, 0.38, 'anodized', 0.33)
   }
+
+  const [longSW, longNE, longEast, longWest] = longPavilionRing
+  roofStep(longPavilionRing, 0.25, 0.15, 'gardenConcrete', 'granite', 'garden-veranda')
+  for (const along of [0.1, 0.37, 0.63, 0.9]) {
+    for (const across of [0.16, 0.84]) {
+      const point = mix(mix(longSW, longNE, along), mix(longWest, longEast, along), across)
+      model.boxAt(point, 1.47, 0.2, 2.44, 0.2, 'copper')
+    }
+  }
+  roofStep(longPavilionRing, 2.76, 2.67, 'grayRoof', 'charcoal', 'garden-veranda')
+  model.hipRoof(longPavilionRing, 2.76, 0.59, 'garden-veranda')
+  highlight('garden-veranda', longPavilionRing, 0.29)
 
   addSchoolGate(model)
   addCampusFence(model)
@@ -398,7 +414,7 @@ function addGymRoof(ring: Point[], model: Model): void {
 }
 
 function addObservatory(model: Model): void {
-  const point: Point = [780, 539]
+  const point = observatoryPosition
   const center = atHeight(point, 21.74)
   const cylinder = (top: number, bottom: number, depth: number, y: number, finish: 'silverRoof' | 'charcoal' | 'flashing') => {
     const shell = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, depth, 36), model.finish(finish))

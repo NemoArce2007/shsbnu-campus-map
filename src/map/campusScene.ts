@@ -1,7 +1,12 @@
 import * as THREE from 'three'
 import { addCampusBuildings } from './campusBuildings'
-import { bridgeLandings, campusFence, footprint, mapBounds, ways, type Point } from '../data/campus'
+import {
+  bridgeLandings, campusFence, cuihuWater, distanceToWorld, footprint, gardenFootprint, gardenJunction, gardenPaths,
+  gardenStepPaths, golfGreen, longPavilionRing, mapBounds, mottoStonePosition, sailsPosition, southCourt,
+  southeastFootprints, ways, westGardenWater, westGardenWaterIsland, type Point,
+} from '../data/campus'
 import { atHeight, centroid, circle, clipPolygon, distance, inset, mix, openRing, outline, rectangle, ribbon, roadSurface, solid, surface } from './geometry'
+import { addGardenMonuments } from './gardenMonuments'
 import { addPlazaFlag } from './plazaFlag'
 
 function material(color: string, roughness = 0.84): THREE.MeshStandardMaterial {
@@ -17,8 +22,10 @@ const colors = {
   track: '#bc604f', trackEdge: '#ae5748', trackLine: '#f3dfc7', fieldLine: '#f1f0d5',
   turf1: '#658c56', turf2: '#71995e', turfEdge: '#527848',
   court: '#487d99', courtKey: '#6e9da9', badminton: '#629885',
-  park: '#94a972', parkDark: '#859d68', water: '#4f91a2', shore: '#bec3a3',
+  park: '#94a972', parkDark: '#859d68', gardenPaving: '#cdbfa8', golfFringe: '#779668', golfTurf: '#69945f',
+  water: '#4f91a2', shore: '#bec3a3',
   bridgeStone: '#dbcebb', bridgeDeck: '#c3b09e',
+  footstep: '#d0cabe',
   tree1: '#668753', tree2: '#7c9b5d', tree3: '#96ac68', bark: '#96876b',
   pavilion: '#345b57', pavilionBase: '#b5ad8e', pavilionPost: '#80443b',
 }
@@ -154,7 +161,8 @@ export function createCampusScene() {
     sheet([[9, z], [28, z - 1.3], [28.4, z + 2.5], [9.5, z + 3.8]], 0.098, 'line')
   }
 
-  const built = new Set([1474663061, 297127786, 665145004, 665144997, 665145000, 665145007, 665145010, 680030074, 1491379803])
+  const unchangedBuildings = [1474663061, 297127786, 665145004, 665144997, 665145000, 680030074, 1491379803]
+  const built = new Set([...unchangedBuildings, 665145007, 665145010])
   for (const way of ways) {
     if (!way.tags.building || built.has(way.id)) continue
     const points = clipPolygon(way.points, mapBounds)
@@ -245,21 +253,45 @@ export function createCampusScene() {
   court(footprint(665145430), 'volleyball', 'volleyball')
   court([[373, 30], [434, 24], [458, 102], [391, 109]], 'badminton', 'badminton')
 
-  const garden = openRing(footprint(1488785339))
-  sheet(garden, 0.114, 'park', 'garden')
-  sheet(inset(garden, 0.945), 0.118, 'parkDark', 'garden')
-  const pool = footprint(1488785340)
-  sheet(inset(pool, 1.1), 0.145, 'shore')
-  sheet(pool, 0.151, 'water', 'pond')
+  sheet(southCourt, 0.085, 'gardenPaving')
+  sheet(gardenFootprint, 0.114, 'park', 'garden')
+  sheet(inset(gardenFootprint, 0.945), 0.118, 'parkDark', 'garden')
+  sheet(golfGreen, 0.129, 'golfFringe', 'garden-golf')
+  sheet(inset(golfGreen, 0.94), 0.132, 'golfTurf', 'garden-golf')
+  highlight('garden-golf', golfGreen, 0.145)
 
-  const [northLanding, southLanding] = bridgeLandings
-  const northApproach = [mix(northLanding, southLanding, -2.35), northLanding]
-  const southApproach = [southLanding, mix(northLanding, southLanding, 3.10)]
-  for (const approach of [northApproach, southApproach]) {
-    stripe(approach, 2.08, 0.158, 'bridgeDeck')
-    stripe(approach, 1.78, 0.162, 'plaza')
+  for (const { points, width } of gardenPaths) stripe(points, width, 0.137, 'gardenPaving')
+  sheet(circle(gardenJunction, 7, 8), 0.138, 'gardenPaving')
+
+  function addWater(ring: Point[], place: string, islands: Point[][] = []): void {
+    for (const boundary of [ring, ...islands]) stripe([...boundary, boundary[0]], 0.59, 0.145, 'shore')
+    const water = surface(ring, 0.151, finish('water'), islands)
+    map.add(water)
+    mark(water, place)
+  }
+  addWater(cuihuWater, 'pond')
+  addWater(westGardenWater, 'garden', [westGardenWaterIsland])
+
+  const stepWidth = 1.14
+  for (const path of gardenStepPaths) {
+    const lengths = path.slice(1).map((end, i) => distance(path[i], end))
+    const total = lengths.reduce((sum, length) => sum + length, 0)
+    let traveled = 0
+    let nextStep = 0.35
+    for (const [i, length] of lengths.entries()) {
+      const [start, end] = [path[i], path[i + 1]]
+      const yaw = Math.atan2(start[1] - end[1], end[0] - start[0])
+      while (nextStep < traveled + length) {
+        const at = mix(start, end, (nextStep - traveled) / length)
+        const height = 0.13 + 0.08 * Math.sin(Math.PI * nextStep / total)
+        cuboid(at, 0.117 + height / 2, 0.61, height, stepWidth, 'footstep', yaw)
+        nextStep += 0.89
+      }
+      traveled += length
+    }
   }
 
+  const [northLanding, southLanding] = bridgeLandings
   const bridge = new THREE.Group()
   bridge.position.copy(atHeight(northLanding, 0))
   bridge.rotation.y = Math.atan2(northLanding[1] - southLanding[1], southLanding[0] - northLanding[0])
@@ -305,13 +337,23 @@ export function createCampusScene() {
   map.add(pavilionRoof)
   mark(pavilionRoof, 'pavilion')
 
+  addGardenMonuments(map, mark)
+
   let seed = 2064
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
   const leafColors = ['tree1', 'tree2', 'tree3'] as const
-  const plantingObstacles = [...built].map(footprint).concat([entryPaving, turf, plaza, pool])
+  const plantingObstacles = [
+    ...unchangedBuildings.map(footprint), ...Object.values(southeastFootprints),
+    entryPaving, turf, plaza, cuihuWater, westGardenWater, golfGreen, longPavilionRing, southCourt,
+    circle(mottoStonePosition, 8, 8), circle(sailsPosition, 11, 8),
+  ]
+  const plantingPaths = [...gardenPaths, ...gardenStepPaths.map((points) => ({ points, width: stepWidth }))]
+  const pathSegments = plantingPaths.flatMap(({ points, width }) =>
+    points.slice(1).map((end, i) => ({ start: points[i], end, clearance: width / 2 + 1.25 })),
+  )
   function distanceFromLine([x, z]: Point, [ax, az]: Point, [bx, bz]: Point): number {
     const dx = bx - ax
     const dz = bz - az
@@ -322,7 +364,7 @@ export function createCampusScene() {
     const [x, z] = point
     if (x < 105 && z > 77 && z < 282) return false
     if (campusFence.some((end, index) => index > 0 && distanceFromLine(point, campusFence[index - 1], end) < 5.5)) return false
-    if (distanceFromLine(point, northApproach[0], southApproach[1]) < 10) return false
+    if (pathSegments.some(({ start, end, clearance }) => distanceToWorld(distanceFromLine(point, start, end)) < clearance)) return false
     return plantingObstacles.every((ring) => {
       let inside = false
       const edges = openRing(ring)
@@ -353,10 +395,9 @@ export function createCampusScene() {
     for (let i = 0; i <= count; i++) tree(mix(a, b, i / count), 0.8 + random() * 0.28, i % 3)
   }
   const gardenTrees: Point[] = [
-    [582, 291], [610, 285], [641, 282], [676, 287], [708, 286], [796, 284], [807, 311], [809, 348],
-    [792, 369], [770, 389], [791, 422], [804, 455], [782, 464], [750, 479], [714, 488], [679, 490],
-    [650, 491], [627, 479], [594, 487], [585, 454], [584, 416], [595, 381], [598, 351], [629, 361],
-    [654, 345], [690, 351], [722, 371], [754, 367], [673, 432], [702, 447], [734, 431],
+    [582, 291], [610, 288], [641, 283], [678, 288], [701, 302], [792, 283], [804, 307], [807, 346],
+    [766, 363], [788, 358], [713, 490], [686, 486], [661, 485], [599, 504], [590, 463], [590, 426],
+    [595, 378], [598, 348], [621, 360], [635, 383], [681, 366], [714, 394], [704, 408], [681, 465], [699, 452],
   ]
   for (const [index, point] of gardenTrees.entries()) tree(point, 0.85 + random() * 0.42, index % 3)
   for (const [index, point] of ([[91, 643], [95, 603], [88, 545], [87, 491], [74, 433], [73, 389], [967, 143], [974, 170], [966, 205], [975, 367], [975, 413], [978, 455], [978, 493], [364, 698], [391, 705], [415, 708], [422, 681], [420, 648], [682, 652], [715, 637]] as Point[]).entries()) {

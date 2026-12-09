@@ -41,6 +41,10 @@ const exteriorViews = new Map(Object.entries({
   bridge: new THREE.Vector3(-1, 0.95, 0.48),
 }))
 const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7]])
+const monumentViews = new Map(Object.entries({
+  'motto-stone': { direction: new THREE.Vector3(0.08, 0.73, 1), elevation: 0.88, zoom: 9.6 },
+  'three-sails': { direction: new THREE.Vector3(-0.55, 0.99, 1), elevation: 1.91, zoom: 8.8 },
+}))
 const [west, north] = toWorld([mapBounds.west, mapBounds.north])
 const [east, south] = toWorld([mapBounds.east, mapBounds.south])
 const mapCorners = [west, east].flatMap((x) =>
@@ -91,7 +95,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   controls.minPolarAngle = 0.3
   controls.maxPolarAngle = 1.25
   controls.minZoom = 0.57
-  controls.maxZoom = 5.4
+  controls.maxZoom = 10.8
   controls.maxTargetRadius = 155
   controls.listenToKeyEvents(renderer.domElement)
 
@@ -166,9 +170,11 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   }
 
   function focus(place: Place, animate = true): void {
-    const elevation = view === 'plan' ? 0 : Math.max(2, place.height * 0.46)
-    const zoom = closeUpZoom.get(place.id) ?? (place.category === 'ground' ? 1.75 : 2.25)
-    move(atHeight(place.at, elevation), zoom, animate, view === 'orbit' ? exteriorViews.get(place.id) : undefined)
+    const monument = view === 'orbit' ? monumentViews.get(place.id) : undefined
+    const elevation = view === 'plan' ? 0 : monument?.elevation ?? Math.max(2, place.height * 0.46)
+    const zoom = monument?.zoom ?? closeUpZoom.get(place.id) ?? (place.category === 'ground' ? 1.75 : 2.25)
+    const direction = view === 'orbit' ? monument?.direction ?? exteriorViews.get(place.id) : undefined
+    move(atHeight(place.at, elevation), zoom, animate, direction)
   }
 
   function setMode(next: ViewMode): void {
@@ -285,7 +291,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     const angle = Math.atan2(northDirection.dot(right), northDirection.dot(cameraUp))
     needle.style.transform = 'rotate(' + angle + 'rad)'
     const pixelsPerMeter = (width * camera.zoom) / (camera.right - camera.left)
-    const niceScale = [100, 50, 25, 20, 10, 5].find((span) => span * pixelsPerMeter <= 84) ?? 5
+    const niceScale = [100, 50, 25, 20, 10, 5, 2, 1].find((span) => span * pixelsPerMeter <= 84) ?? 1
     scale.style.width = Math.round(niceScale * pixelsPerMeter) + 'px'
     const text = niceScale + ' 米'
     if (scaleLabel.textContent !== text) scaleLabel.textContent = text

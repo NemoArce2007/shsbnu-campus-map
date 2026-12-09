@@ -612,6 +612,15 @@ ul { padding: 0; list-style: none; }
 .detail-heading p { color: var(--muted); font-size: 12px; }
 .detail-heading p span { margin: 0 3px; }
 .detail-description { line-height: 1.88; margin: var(--space-5) 0; }
+.detail-interior {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.detail-interior h3 { font-size: 13px; color: var(--school-navy); }
+.detail-interior ul { margin: var(--space-2) 0; padding-inline-start: 1.35em; list-style: disc; line-height: 1.65; }
+.detail-interior p { font-size: 12px; color: var(--muted); }
 .panorama-button {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
