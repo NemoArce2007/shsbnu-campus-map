@@ -197,11 +197,11 @@ export const places: Place[] = [
   {
     id: 'boxue', name: '博学楼', category: 'building', tone: 'study',
     area: '中心花园北侧', at: [682, 181], height: 22.1, priority: 1,
-    aliases: ['教学楼'],
-    description: '北侧长楼与东翼连成一体。面向中心花园的入口可在全景里看到红砖、灰石基座、玻璃门、入口雨棚和台阶。',
+    aliases: ['教学楼', '博学楼西侧入口', '博学楼西门'],
+    description: '北侧长楼与东翼连成一体。面向中心花园的南侧入口有玻璃门和雨棚。西侧入口面向方正广场，设有金属雨棚、玻璃门和浅台阶。',
     interior: ['公用教室', '会议室与接待室', '校友会'],
     panorama: 50100813,
-    sources: [{ title: '校方博学楼资料', href: 'https://3w.shsbnu.net/cmsWebsiteAction.fo?columnid=424&method=sdmhList' }, { title: 'OSM 建筑轮廓', href: osmWay(665144997) }],
+    sources: [{ title: '校方博学楼资料', href: 'https://3w.shsbnu.net/cmsWebsiteAction.fo?columnid=424&method=sdmhList' }, { title: 'OSM 建筑轮廓', href: osmWay(665144997) }, { title: '720 云方正广场实景', href: panoramaUrl(50100821) }],
   },
   {
     id: 'zhipu', name: '质朴楼', category: 'building', tone: 'study',
