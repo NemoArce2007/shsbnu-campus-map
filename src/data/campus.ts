@@ -85,14 +85,44 @@ export const golfGreen: Point[] = [
 export const longPavilionRing: [Point, Point, Point, Point] = [
   [644.5, 457.4], [672.5, 436.4], [679.5, 445.6], [651.5, 466.6],
 ]
+
+// The alumni drawing shows a separate pool to the west and a channel under the bridge.
+const cuihuLake = footprint(1488785340)
+export const cuihuWater: Point[] = [
+  ...cuihuLake.slice(0, 5),
+  [709, 322], [701, 322], [694, 325], [689, 330], [685, 330], [682, 323], [676, 319],
+  [670, 320], [667, 323], [669, 327], [673, 330], [677, 335], [685, 339], [696, 337], [706, 331],
+  ...cuihuLake.slice(5, -1),
+]
+export const westGardenWater: Point[] = [
+  [617, 307], [611, 311], [608, 316], [607, 335], [612, 340], [619, 342], [621, 359],
+  [615, 364], [614, 373], [620, 384], [624, 386], [629, 385], [631, 382], [626, 374],
+  [625, 367], [629, 364], [642, 365], [652, 362], [656, 357], [656, 347], [652, 339],
+  [646, 336], [625, 335], [618, 333], [619, 318], [624, 312], [622, 308],
+]
+export const westGardenWaterIsland: Point[] = [[630, 342], [642, 342], [646, 348], [646, 355], [643, 357], [632, 357]]
+export const mottoStonePosition: Point = [677, 288]
+export const sailsPosition: Point = [703, 362]
+
+// Open runs leave a break where the footstones meet the main paved walk.
+export const gardenStepPaths: Point[][] = [
+  [
+    [573, 297], [594, 297], [621, 296], [635, 299], [649, 307], [655, 313], [657, 330],
+    [661, 338], [666, 347], [675, 354], [683, 360], [688, 367], [688, 375], [691, 382], [694, 388], [692, 397],
+  ],
+  [
+    [690, 407], [686, 417], [677, 427], [666, 435], [656, 443], [647, 453], [639, 463], [629, 471],
+    [621, 482], [614, 488], [603, 489], [590, 490], [578, 491],
+  ],
+  [[788, 349], [796, 354], [804, 357], [811, 358]],
+]
 export const gardenPaths: { points: Point[]; width: number }[] = [
   { points: [[722, 254], [724, 288], bridgeLandings[0]], width: 2.08 },
   { points: [bridgeLandings[1], [732, 361], gardenJunction, [727, 420], [730, 455], [732, 483], [731, 512]], width: 2.16 },
   { points: [gardenJunction, [775, 378], [813, 376], [831, 380]], width: 2.24 },
   { points: [[624, 513], [634, 496], [639, 478], [648, 462], [663, 451], [676, 441], [693, 437], [711, 433], [727, 420]], width: 1.58 },
-  { points: [[567, 400], [605, 399], [630, 400], [652, 395], [666, 403], [681, 421], [690, 437]], width: 1.24 },
-  { points: [[652, 395], [660, 382], [659, 363], [651, 344], [636, 327], [625, 322]], width: 0.92 },
-  { points: [[582, 490], [600, 482], [612, 469], [619, 449], [635, 435], [655, 433], [675, 441]], width: 0.9 },
+  { points: [[567, 400], [605, 399], [630, 400], [652, 395], [672, 397], [688, 403], [695, 415], [693, 428], [690, 437]], width: 1.24 },
+  { points: [[652, 395], [657, 384], [664, 376], [666, 367], [663, 357], [663, 351]], width: 0.92 },
 ]
 
 const metersPerPixel = 40075016.686 * Math.cos(39.95866 * Math.PI / 180) / (256 * 2 ** 19)
@@ -116,6 +146,7 @@ export const osmWay = (id: number): string => 'https://www.openstreetmap.org/way
 export const panoramaUrl = (id: number): string => 'https://www.720yun.com/t/ffvkshrlg1q?scene_id=' + id
 export const campusPanorama = panoramaUrl(50100817)
 export const school = 'https://www.shsbnu.net/'
+const campusScenery: Source = { title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }
 const campusSurvey: Source = {
   title: '校友 Metashape 室外实测图',
   href: 'https://github.com/NemoArce2007/shsbnu-campus-map/issues/2',
@@ -216,9 +247,9 @@ export const places: Place[] = [
     id: 'garden', name: '中心花园', category: 'ground', tone: 'garden',
     area: '博学楼南侧', at: [679, 404], height: 1.8, priority: 7,
     aliases: ['小花园'],
-    description: '博学楼、科学楼和体育馆之间的绿地。翠湖与祖冲之亭在北段，长亭沿西南侧弯道布置，高尔夫练习区在东南侧。主步道经翠湖桥向南，与园内弯道和艺术宫方向的步道相接。',
+    description: '博学楼、科学楼和体育馆之间的绿地。北侧有校训石、祖冲之亭和翠湖，西侧有独立水景和分段石阶。三色帆雕塑在园内步道旁，长亭在西南侧，高尔夫练习区在东南侧。',
     panorama: 50100852,
-    sources: [{ title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }, campusSurvey, { title: 'OSM 绿地轮廓', href: osmWay(1488785339) }],
+    sources: [campusScenery, campusSurvey, { title: 'OSM 绿地轮廓', href: osmWay(1488785339) }],
   },
   {
     id: 'garden-golf', name: '高尔夫练习区', category: 'ground', tone: 'sport',
@@ -305,8 +336,8 @@ export const places: Place[] = [
     id: 'pond', name: '翠湖（碧池）', category: 'facility', tone: 'garden',
     area: '中心花园东北角', at: [753, 324], height: 0.9, priority: 21,
     aliases: ['水池', '池塘'],
-    description: '中心花园中的水景，祖冲之亭在北侧，石桥跨过西侧水面。',
-    sources: [{ title: 'OSM 水面轮廓', href: osmWay(1488785340) }, { title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }],
+    description: '中心花园东北侧的水景，祖冲之亭在北侧。西侧水道从翠湖桥下伸向园内，走向参考校友平面图。',
+    sources: [{ title: 'OSM 水面轮廓', href: osmWay(1488785340) }, campusScenery],
   },
   {
     id: 'bridge', name: '翠湖桥', category: 'facility', tone: 'garden',
@@ -321,6 +352,20 @@ export const places: Place[] = [
     area: '翠湖北侧', at: [756, 272], height: 5.2, priority: 20,
     description: '中心花园北侧的小亭，紧邻翠湖。位置参考校方实景与 OSM。',
     sources: [{ title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }, { title: 'OSM 亭子轮廓', href: osmWay(1491379803) }],
+  },
+  {
+    id: 'motto-stone', name: '校训石', category: 'facility', tone: 'garden',
+    area: '中心花园北侧', at: mottoStonePosition, height: 1.75, priority: 14,
+    aliases: ['校训', '笃志博学质朴方正'],
+    description: '位于中心花园北侧、祖冲之亭西边。石上刻有「笃志、博学、质朴、方正」的校训。',
+    sources: [campusScenery],
+  },
+  {
+    id: 'three-sails', name: '三色帆', category: 'facility', tone: 'garden',
+    area: '中心花园 · 主步道西侧', at: sailsPosition, height: 3.7, priority: 15,
+    aliases: ['三色帆雕塑', '三帆'],
+    description: '位于翠湖桥西南方向、园内石阶附近。校方将这组帆形雕塑与学生德智体全面成长相联系。',
+    sources: [{ title: '校方三色帆雕塑介绍', href: 'https://3w.shsbnu.net/cms/832/sdmh/news/2013-04/n22284.shtml' }, campusScenery],
   },
   {
     id: 'garden-veranda', name: '长亭', category: 'facility', tone: 'garden',

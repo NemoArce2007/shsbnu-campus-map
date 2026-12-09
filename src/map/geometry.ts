@@ -77,8 +77,10 @@ export function solid(points: Point[], depth: number, base: number, roof: THREE.
   return mesh
 }
 
-export function surface(points: Point[], height: number, material: THREE.Material): THREE.Mesh {
-  const geometry = new THREE.ShapeGeometry(shapeFor(points))
+export function surface(points: Point[], height: number, material: THREE.Material, holes: Point[][] = []): THREE.Mesh {
+  const shape = shapeFor(points)
+  for (const hole of holes) shape.holes.push(shapeFor(hole))
+  const geometry = new THREE.ShapeGeometry(shape)
   geometry.rotateX(-Math.PI / 2)
   const mesh = new THREE.Mesh(geometry, material)
   mesh.position.y = height

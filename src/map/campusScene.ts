@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { addCampusBuildings } from './campusBuildings'
 import {
-  bridgeLandings, campusFence, distanceToWorld, footprint, gardenFootprint, gardenJunction, gardenPaths, golfGreen,
-  longPavilionRing, mapBounds, southCourt, southeastFootprints, ways, type Point,
+  bridgeLandings, campusFence, cuihuWater, distanceToWorld, footprint, gardenFootprint, gardenJunction, gardenPaths,
+  gardenStepPaths, golfGreen, longPavilionRing, mapBounds, mottoStonePosition, sailsPosition, southCourt,
+  southeastFootprints, ways, westGardenWater, westGardenWaterIsland, type Point,
 } from '../data/campus'
 import { atHeight, centroid, circle, clipPolygon, distance, inset, mix, openRing, outline, rectangle, ribbon, roadSurface, solid, surface } from './geometry'
 import { addPlazaFlag } from './plazaFlag'
@@ -23,6 +24,7 @@ const colors = {
   park: '#94a972', parkDark: '#859d68', gardenPaving: '#cdbfa8', golfFringe: '#779668', golfTurf: '#69945f',
   water: '#4f91a2', shore: '#bec3a3',
   bridgeStone: '#dbcebb', bridgeDeck: '#c3b09e',
+  footstep: '#d0cabe', mottoStone: '#b7a88b',
   tree1: '#668753', tree2: '#7c9b5d', tree3: '#96ac68', bark: '#96876b',
   pavilion: '#345b57', pavilionBase: '#b5ad8e', pavilionPost: '#80443b',
 }
@@ -259,9 +261,34 @@ export function createCampusScene() {
 
   for (const { points, width } of gardenPaths) stripe(points, width, 0.137, 'gardenPaving')
   sheet(circle(gardenJunction, 7, 8), 0.138, 'gardenPaving')
-  const pool = footprint(1488785340)
-  sheet(inset(pool, 1.1), 0.145, 'shore')
-  sheet(pool, 0.151, 'water', 'pond')
+
+  function addWater(ring: Point[], place: string, islands: Point[][] = []): void {
+    for (const boundary of [ring, ...islands]) stripe([...boundary, boundary[0]], 0.59, 0.145, 'shore')
+    const water = surface(ring, 0.151, finish('water'), islands)
+    map.add(water)
+    mark(water, place)
+  }
+  addWater(cuihuWater, 'pond')
+  addWater(westGardenWater, 'garden', [westGardenWaterIsland])
+
+  const stepWidth = 1.14
+  for (const path of gardenStepPaths) {
+    const lengths = path.slice(1).map((end, i) => distance(path[i], end))
+    const total = lengths.reduce((sum, length) => sum + length, 0)
+    let traveled = 0
+    let nextStep = 0.35
+    for (const [i, length] of lengths.entries()) {
+      const [start, end] = [path[i], path[i + 1]]
+      const yaw = Math.atan2(start[1] - end[1], end[0] - start[0])
+      while (nextStep < traveled + length) {
+        const at = mix(start, end, (nextStep - traveled) / length)
+        const height = 0.13 + 0.08 * Math.sin(Math.PI * nextStep / total)
+        cuboid(at, 0.117 + height / 2, 0.61, height, stepWidth, 'footstep', yaw)
+        nextStep += 0.89
+      }
+      traveled += length
+    }
+  }
 
   const [northLanding, southLanding] = bridgeLandings
   const bridge = new THREE.Group()
@@ -309,6 +336,44 @@ export function createCampusScene() {
   map.add(pavilionRoof)
   mark(pavilionRoof, 'pavilion')
 
+  const mottoStone = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), finish('mottoStone'))
+  mottoStone.position.copy(atHeight(mottoStonePosition, 0.83))
+  mottoStone.scale.set(1.87, 0.88, 0.94)
+  mottoStone.rotation.set(-0.13, 0.28, 0.11)
+  mottoStone.castShadow = true
+  mottoStone.receiveShadow = true
+  map.add(mottoStone)
+  mark(mottoStone, 'motto-stone')
+
+  const sailMetal = new THREE.MeshStandardMaterial({
+    color: '#86948e', roughness: 0.5, metalness: 0.2, wireframe: true, side: THREE.DoubleSide,
+  })
+  for (const sail of [
+    { x: -1.36, z: 0.16, width: 2.18, height: 2.72, yaw: -0.29 },
+    { x: 0.12, z: 0, width: 2.88, height: 3.53, yaw: 0.16 },
+    { x: 1.38, z: -0.52, width: 2.17, height: 2.34, yaw: 0.62 },
+  ]) {
+    const shape = new THREE.PlaneGeometry(1, 1, 9, 12)
+    const vertices = shape.getAttribute('position')
+    for (let i = 0; i < vertices.count; i++) {
+      const across = vertices.getX(i)
+      const up = vertices.getY(i) + 0.5
+      const taper = (1 - up) ** 1.18
+      const bow = Math.sin(up * Math.PI) * (1 - 4 * across ** 2)
+      vertices.setXYZ(i,
+        sail.width * (across * taper - 0.27 * up + 0.08 * bow),
+        sail.height * up + 0.23 * (1 - 4 * across ** 2) * (1 - up),
+        0.53 * bow,
+      )
+    }
+    shape.computeVertexNormals()
+    const mesh = new THREE.Mesh(shape, sailMetal)
+    mesh.position.copy(atHeight(sailsPosition, 0.15)).add(new THREE.Vector3(sail.x, 0, sail.z))
+    mesh.rotation.y = sail.yaw
+    map.add(mesh)
+    mark(mesh, 'three-sails')
+  }
+
   let seed = 2064
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -317,9 +382,11 @@ export function createCampusScene() {
   const leafColors = ['tree1', 'tree2', 'tree3'] as const
   const plantingObstacles = [
     ...unchangedBuildings.map(footprint), ...Object.values(southeastFootprints),
-    entryPaving, turf, plaza, pool, golfGreen, longPavilionRing, southCourt,
+    entryPaving, turf, plaza, cuihuWater, westGardenWater, golfGreen, longPavilionRing, southCourt,
+    circle(mottoStonePosition, 8, 8), circle(sailsPosition, 11, 8),
   ]
-  const pathSegments = gardenPaths.flatMap(({ points, width }) =>
+  const plantingPaths = [...gardenPaths, ...gardenStepPaths.map((points) => ({ points, width: stepWidth }))]
+  const pathSegments = plantingPaths.flatMap(({ points, width }) =>
     points.slice(1).map((end, i) => ({ start: points[i], end, clearance: width / 2 + 1.25 })),
   )
   function distanceFromLine([x, z]: Point, [ax, az]: Point, [bx, bz]: Point): number {
