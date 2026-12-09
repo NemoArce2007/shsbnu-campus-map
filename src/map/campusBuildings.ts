@@ -131,9 +131,18 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   const lecture = [hallWest, hallEast, mix(hallEast, pNorth, 0.85), mix(hallWest, j, 0.85)]
   const theater = [c, pSouth, g, f, e, d]
   const boxue = block('boxue', bx, 21.32, { wall: 'studyBrick', roof: 'roofMembrane' })
+  const westWall = boxue[5]
+  const westEntrance = 0.45
+  const westCanopyWidth = 6.36
+  const westGap = (westCanopyWidth + 0.24) / (2 * westWall.length)
   for (const faceIndex of [0, 1, 2, 4, 5]) {
     const wall = boxue[faceIndex]
-    strip(wall, 0.72, 1.30, 'granite')
+    if (wall === westWall) {
+      strip(wall, 0.72, 1.30, 'granite', 0, westEntrance - westGap)
+      strip(wall, 0.72, 1.30, 'granite', westEntrance + westGap, 1)
+    } else {
+      strip(wall, 0.72, 1.30, 'granite')
+    }
     windows(wall, { interval: faceIndex === 5 ? 3.94 : 3.45, levels: [5.25, 8.36, 11.47, 14.58, 17.69, 19.88], width: 2.12, height: 1.73, style: { glass: 'glassReflect', frame: 'whiteFrame', panes: 2, transom: true } })
     const low = { interval: 4.08, levels: [2.37], width: 2.18, height: 1.81, style: { glass: 'glassDark', frame: 'darkFrame', panes: 2 } } satisfies Parameters<typeof windows>[1]
     if (faceIndex === 4) {
@@ -141,6 +150,9 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
     } else if (faceIndex === 0) {
       windows(wall, { ...low, start: 0.04, end: 0.46 })
       windows(wall, { ...low, start: 0.64, end: 0.96 })
+    } else if (wall === westWall) {
+      windows(wall, { ...low, end: westEntrance - westGap })
+      windows(wall, { ...low, start: westEntrance + westGap })
     } else {
       windows(wall, low)
     }
@@ -152,6 +164,31 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   canopy(boxueFront, entrance, 7.41, 3.03, 3.71, 'copper', 'darkFrame')
   steps(boxueFront, entrance, 8.65, 2.23, 4)
   onWall(boxueFront, entrance, 0.097, 7.3, 0.025, 1.62, 'terracotta', 3.0)
+
+  // The 方正广场 entrance has a flat metal canopy stayed back to the two posts.
+  const westCanopyDepth = 3.20
+  const canopyUnderside = 3.42
+  windowAt(westWall, westEntrance, 1.94, 5.24, 2.72, { panes: 4, glass: 'glassDark', frame: 'anodized', transom: true }, 0.05)
+  onWall(westWall, westEntrance, 3.34, 5.68, 0.17, 0.33, 'graphite', 0.15)
+  steps(westWall, westEntrance, 6.60, 2.12, 3)
+  onWall(westWall, westEntrance, 0.104, 5.6, 0.023, 0.94, 'brickRed', 2.88)
+  onWall(westWall, westEntrance, canopyUnderside + 0.13, westCanopyWidth, 0.26, westCanopyDepth, 'graphite', westCanopyDepth / 2)
+  onWall(westWall, westEntrance, canopyUnderside + 0.283, westCanopyWidth, 0.05, westCanopyDepth, 'grayPanel', westCanopyDepth / 2)
+  for (const side of [-1, 1]) {
+    const u = westEntrance + side * (westCanopyWidth / 2 - 0.33) / westWall.length
+    const postDepth = 0.88
+    const postTop = 4.20
+    onWall(westWall, u, (postTop + 0.57) / 2, 0.23, postTop - 0.57, 0.24, 'anodized', postDepth)
+    onWall(westWall, u, 0.68, 0.39, 0.23, 0.42, 'polishedStone', postDepth)
+    const post = atHeight(mix(westWall.start, westWall.end, u), postTop - 0.12).addScaledVector(westWall.outward, postDepth)
+    const canopyEdge = atHeight(mix(westWall.start, westWall.end, u), canopyUnderside + 0.29).addScaledVector(westWall.outward, westCanopyDepth - 0.17)
+    const direction = canopyEdge.clone().sub(post)
+    const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, direction.length(), 6), finish('anodized'))
+    stay.position.copy(post).lerp(canopyEdge, 0.5)
+    stay.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize())
+    model.add(stay)
+  }
+
   parapet(boxue, 21.32, 'cement', 'flashing')
   roofStep([[504, 154], [548, 151], [553, 238], [509, 240]], 21.9, 21.32, 'grayRoof', 'cement', 'boxue')
   roofStep([[561, 159], [648, 154], [651, 229], [566, 233]], 21.56, 21.32, 'grayRoof', 'cement', 'boxue')

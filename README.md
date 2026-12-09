@@ -73,7 +73,7 @@ npm run dev
 | 学生宿舍 | 校方照片与操场全景能对上灰白板面、蓝灰横窗、黄绿色百叶、深灰基座和屋顶机房。[校方宿舍介绍](https://www.shsbnu.net/html/1/news/202006/n3072.html) · [720 云操场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817) |
 | 质朴楼 | 核对临羽毛球场的砖红墙、灰石基座、独立窗和箱形入口雨棚。[720 云羽毛球场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=51018671) |
 | 教工宿舍 | 按操场侧全景表现橘红墙、浅灰窗带与五排窗，按卫星影像建模两翼灰色坡顶。[720 云操场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817) |
-| 博学楼、学术报告厅与笃志会堂 | 校园实景可定位博学楼红砖入口、灰石台基和玻璃门。报告厅按校友确认留出与博学楼之间的室外间距，北侧与质朴楼大致齐平。[720 云博学楼入口](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100813) |
+| 博学楼、学术报告厅与笃志会堂 | 博学楼南侧入口临中心花园，西侧入口临方正广场，西门的灰色金属雨棚、玻璃门和台阶参考实景。报告厅按校友确认留出与博学楼之间的室外间距，北侧与质朴楼大致齐平。[720 云博学楼入口](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100813) · [720 云方正广场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100821) |
 | 体育馆 | 操场侧砖墙、灰石基座、窄高竖窗见于全景，浅拱白顶与屋面走向按卫星影像建模。[720 云操场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817) · [校方体育场馆介绍](https://www.shsbnu.net/html/1/news/202006/n3081.html) |
 | 艺术宫、科学楼 | 白色折角板面、绿色题字和金属玻璃连体参考校方艺术宫照片。科学楼屋面依据卫星图分色，银白圆顶依据天文馆资料建模。[艺术宫外观](https://www.shsbnu.net/upload_dir/editor/201304/20130424152957895.jpg) · [校方天文馆](https://www.shsbnu.net/html/1/news/202005/n3067.html) |
 | 科创楼 | 绿色长屋面与银灰短跨可从卫星图中辨认。活动照片主要提供室内与用途证据，侧立面采用简化建模。[北师大科创中心报道](https://news.bnu.edu.cn/zx/xzdt/baa7cbdd09334756bce33b7abf30b473.htm) |
