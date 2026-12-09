@@ -41,7 +41,8 @@ function Directory({ selected, onSelect, onDeselect }: DirectoryProps) {
   const matching = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase()
     return places.filter((place) => (filter === 'all' || place.category === filter)
-      && (!normalized || [place.name, place.area, ...(place.aliases ?? [])].some((term) => term.toLocaleLowerCase().includes(normalized))))
+      && (!normalized || [place.name, place.area, ...(place.aliases ?? []), ...(place.interior ?? [])]
+        .some((term) => term.toLocaleLowerCase().includes(normalized))))
   }, [filter, query])
 
   useEffect(() => {
@@ -71,6 +72,13 @@ function Directory({ selected, onSelect, onDeselect }: DirectoryProps) {
             <p>{categoryNames[selected.category]} <span aria-hidden="true">·</span> {selected.area}</p>
           </div>
           <p className="detail-description">{selected.description}</p>
+          {selected.interior && (
+            <section className="detail-interior" aria-label="楼内空间">
+              <h3>楼内空间</h3>
+              <ul>{selected.interior.map((space) => <li key={space}>{space}</li>)}</ul>
+              <p>校友平面图及校方资料</p>
+            </section>
+          )}
           {selected.panorama && (
             <a className="panorama-button" href={panoramaUrl(selected.panorama)} target="_blank" rel="noreferrer">
               <Binoculars size={17} aria-hidden="true" /><span>查看 720 云实景</span><ArrowUpRight size={16} aria-hidden="true" />
