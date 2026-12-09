@@ -30,6 +30,7 @@ interface Flight {
 const orbit = new THREE.Vector3(0.36, 1.02, 0.92).normalize().multiplyScalar(279)
 const overhead = new THREE.Vector3(0, 279, 0.0279)
 const home = new THREE.Vector3(0.1, 3.4, 0)
+const mapMaxZoom = 10.8
 const exteriorViews = new Map(Object.entries({
   gate: new THREE.Vector3(-1, 0.31, 0.24),
   dorm: new THREE.Vector3(1, 0.55, 0.54),
@@ -42,7 +43,8 @@ const exteriorViews = new Map(Object.entries({
 }))
 const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7]])
 const monumentViews = new Map(Object.entries({
-  'motto-stone': { direction: new THREE.Vector3(0.08, 0.73, 1), elevation: 0.88, zoom: 9.6 },
+  // Approach from the path between the stone and 博学楼 to see the inscription.
+  'motto-stone': { direction: new THREE.Vector3(-0.06, 0.9, -1), elevation: 0.95, zoom: 18, distance: 7.6 },
   'three-sails': { direction: new THREE.Vector3(-0.55, 0.99, 1), elevation: 1.91, zoom: 8.8 },
 }))
 const [west, north] = toWorld([mapBounds.west, mapBounds.north])
@@ -95,11 +97,13 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   controls.minPolarAngle = 0.3
   controls.maxPolarAngle = 1.25
   controls.minZoom = 0.57
-  controls.maxZoom = 10.8
+  controls.maxZoom = mapMaxZoom
   controls.maxTargetRadius = 155
   controls.listenToKeyEvents(renderer.domElement)
 
   const selection = new THREE.Raycaster()
+  selection.near = camera.near
+  selection.far = camera.far
   const pointer = new THREE.Vector2()
   const projected = new THREE.Vector3()
   const right = new THREE.Vector3()
@@ -147,9 +151,9 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     schedule()
   }
 
-  function move(target: THREE.Vector3, zoom: number, animate = true, direction?: THREE.Vector3): void {
+  function move(target: THREE.Vector3, zoom: number, animate = true, direction?: THREE.Vector3, distance?: number): void {
     const offset = camera.position.clone().sub(controls.target)
-    const arrival = direction ? direction.clone().setLength(offset.length()) : offset
+    const arrival = (direction ?? offset).clone().setLength(distance ?? offset.length())
     const sceneZoom = THREE.MathUtils.clamp(zoom, controls.minZoom, controls.maxZoom)
     if (animate && !reducedMotion.matches) {
       flight = {
@@ -174,7 +178,8 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     const elevation = view === 'plan' ? 0 : monument?.elevation ?? Math.max(2, place.height * 0.46)
     const zoom = monument?.zoom ?? closeUpZoom.get(place.id) ?? (place.category === 'ground' ? 1.75 : 2.25)
     const direction = view === 'orbit' ? monument?.direction ?? exteriorViews.get(place.id) : undefined
-    move(atHeight(place.at, elevation), zoom, animate, direction)
+    controls.maxZoom = Math.max(mapMaxZoom, zoom * 1.15)
+    move(atHeight(place.at, elevation), zoom, animate, direction, monument?.distance ?? orbit.length())
   }
 
   function setMode(next: ViewMode): void {
@@ -224,7 +229,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
       const placement = placements.find(([dx, dy]) => {
         const x = anchorX + dx
         const y = anchorY - dy
-        if (projected.z >= 1 || y < 36 || y > height - 23 || x < w / 2 + 8 || x > width - w / 2 - 8) return false
+        if (Math.abs(projected.z) >= 1 || y < 36 || y > height - 23 || x < w / 2 + 8 || x > width - w / 2 - 8) return false
         if (x + w / 2 > width - (compact ? 61 : 69) && (y < 88 || y > height - 195)) return false
         if (x - w / 2 < (compact ? 172 : 258) && y < (compact ? 76 : 100)) return false
         return focused || drawn.every((other) => {
@@ -379,6 +384,9 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
         const highlight = selectionOutlines.get(place.id)
         if (highlight) highlight.visible = true
         focus(place)
+      } else if (view === 'orbit' && previous && monumentViews.get(previous.id)?.distance) {
+        controls.maxZoom = mapMaxZoom
+        move(controls.target.clone(), camera.zoom, true, orbit, orbit.length())
       }
       schedule()
     },
@@ -387,6 +395,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     },
     home() {
       flight = undefined
+      controls.maxZoom = mapMaxZoom
       controls.target.copy(home)
       camera.position.copy(view === 'plan' ? overhead : orbit).add(home)
       camera.zoom = 1

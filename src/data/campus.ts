@@ -357,8 +357,8 @@ export const places: Place[] = [
     id: 'motto-stone', name: '校训石', category: 'facility', tone: 'garden',
     area: '中心花园北侧', at: mottoStonePosition, height: 1.75, priority: 14,
     aliases: ['校训', '笃志博学质朴方正'],
-    description: '位于中心花园北侧、祖冲之亭西边。岩石右侧刻着四列绿色竖字，自右向左读作「笃志、博学、质朴、方正」。',
-    sources: [campusScenery],
+    description: '位于中心花园北侧、祖冲之亭西边，刻字面朝向博学楼。四列绿色竖字自右向左读作「笃志、博学、质朴、方正」。',
+    sources: [campusScenery, { title: '720 云博学楼门口实景', href: panoramaUrl(50100813) }],
   },
   {
     id: 'three-sails', name: '三色帆', category: 'facility', tone: 'garden',

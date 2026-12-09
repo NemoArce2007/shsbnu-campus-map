@@ -178,7 +178,7 @@ function createSails() {
 export function addGardenMonuments(parent: THREE.Group, mark: (mesh: THREE.Object3D, id: string) => void): void {
   const { group, rock } = createMottoStone()
   group.position.copy(atHeight(mottoStonePosition, 0.12))
-  group.rotation.y = 0.12
+  group.rotation.y = Math.PI + 0.12
   parent.add(group)
   mark(rock, 'motto-stone')
 
