@@ -157,7 +157,11 @@ export function CampusMap({ mode, selected, onSelect }: CampusMapProps) {
           </div>
         </div>
 
-        <div className="map-scale" data-enabled={status === 'ready'} aria-label="地图比例尺">
+        <div
+          className="map-scale"
+          data-enabled={status === 'ready'}
+          aria-label={mode === 'orbit' ? '地图比例尺，按视图中心附近的地面换算' : '地图比例尺'}
+        >
           <span ref={unit} />
           <span className="scale-rule" ref={scale} />
         </div>

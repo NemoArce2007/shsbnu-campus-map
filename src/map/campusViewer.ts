@@ -27,10 +27,12 @@ interface Flight {
   toZoom: number
 }
 
-const orbit = new THREE.Vector3(0.36, 1.02, 0.92).normalize().multiplyScalar(279)
-const overhead = new THREE.Vector3(0, 279, 0.0279)
+const orbitDistance = 279
+const orbit = new THREE.Vector3(0.36, 1.02, 0.92).normalize().multiplyScalar(orbitDistance)
+const overhead = new THREE.Vector3(0, orbitDistance, 0.0279)
 const home = new THREE.Vector3(0.1, 3.4, 0)
 const mapMaxZoom = 10.8
+const perspectiveHalfAngle = Math.tan(THREE.MathUtils.degToRad(35 / 2))
 const exteriorViews = new Map(Object.entries({
   gate: new THREE.Vector3(-1, 0.31, 0.24),
   dorm: new THREE.Vector3(1, 0.55, 0.54),
@@ -58,10 +60,25 @@ function frustumHeight(width: number, height: number, mode: ViewMode): number {
   fitCamera.position.copy(mode === 'orbit' ? orbit : overhead).add(home)
   fitCamera.lookAt(home)
   fitCamera.updateMatrixWorld()
-  const bounds = new THREE.Box3().setFromPoints(mapCorners.map((corner) => corner.clone().applyMatrix4(fitCamera.matrixWorldInverse)))
+  const corners = mapCorners.map((corner) => corner.clone().applyMatrix4(fitCamera.matrixWorldInverse))
+  const bounds = new THREE.Box3().setFromPoints(corners)
   const size = bounds.getSize(new THREE.Vector3())
   const narrow = width < 650
-  return Math.max(size.x * (height / width) / (narrow ? 0.94 : 0.9), size.y / (narrow ? 0.76 : 0.81))
+  const aspect = width / height
+  const horizontalFill = narrow ? 0.94 : 0.9
+  const vertical = Math.max(size.x / (aspect * horizontalFill), size.y / (narrow ? 0.76 : 0.81))
+  if (mode === 'plan') return vertical
+
+  // At the overview angle limit, camera distance grows with the height of the frame.
+  // Account for the closer corners when fitting the campus, especially on narrow screens.
+  const distancePerHalfHeight = Math.max(1, aspect) / perspectiveHalfAngle
+  let halfHeight = vertical / 2
+  for (const corner of corners) {
+    const depthFromTarget = -corner.z - orbitDistance
+    const requiredHalfHeight = Math.max(Math.abs(corner.x) / (aspect * horizontalFill), Math.abs(corner.y) / 0.94)
+    halfHeight = Math.max(halfHeight, requiredHalfHeight - depthFromTarget / distancePerHalfHeight)
+  }
+  return halfHeight * 2
 }
 
 export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel, onSelect, onUnavailable }: ViewerOptions) {
@@ -81,7 +98,10 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag } = createCampusScene()
   const viewProjection = new THREE.Matrix4()
   const visibleArea = new THREE.Frustum()
+  // Both views use the same pan, orbit and zoom controls for framing.
   const camera = new THREE.OrthographicCamera(-150, 150, 130, -130, 0.5, 820)
+  const perspectiveCamera = new THREE.PerspectiveCamera()
+  let renderedCamera: THREE.OrthographicCamera | THREE.PerspectiveCamera = camera
   camera.position.copy(orbit).add(home)
   camera.lookAt(home)
   viewport.prepend(renderer.domElement)
@@ -102,12 +122,13 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   controls.listenToKeyEvents(renderer.domElement)
 
   const selection = new THREE.Raycaster()
-  selection.near = camera.near
-  selection.far = camera.far
   const pointer = new THREE.Vector2()
   const projected = new THREE.Vector3()
   const right = new THREE.Vector3()
   const cameraUp = new THREE.Vector3()
+  const viewDirection = new THREE.Vector3()
+  const eyeOffset = new THREE.Vector3()
+  const scaleReference = new THREE.Vector3()
   const flightOffset = new THREE.Vector3()
   const northDirection = new THREE.Vector3(0, 0, -1)
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -138,6 +159,25 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     camera.top = vertical / 2
     camera.bottom = -vertical / 2
     camera.updateProjectionMatrix()
+  }
+
+  function syncPerspectiveCamera(): void {
+    eyeOffset.subVectors(camera.position, controls.target)
+    const distance = eyeOffset.length()
+    const halfHeight = camera.top / camera.zoom
+    const aspect = width / height
+    const viewDistance = Math.max(distance, halfHeight * Math.max(1, aspect) / perspectiveHalfAngle)
+    const depthShift = viewDistance - distance
+
+    // Match the orthographic framing at the target. Pull back for wide views to limit perspective.
+    perspectiveCamera.position.copy(controls.target).addScaledVector(eyeOffset, viewDistance / distance)
+    perspectiveCamera.quaternion.copy(camera.quaternion)
+    perspectiveCamera.aspect = aspect
+    perspectiveCamera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(halfHeight / viewDistance))
+    perspectiveCamera.near = camera.near + depthShift
+    perspectiveCamera.far = camera.far + depthShift
+    perspectiveCamera.updateProjectionMatrix()
+    perspectiveCamera.updateMatrixWorld()
   }
 
   function resize(): void {
@@ -218,7 +258,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
         label.dataset.visible = 'false'
         continue
       }
-      projected.copy(anchor).project(camera)
+      projected.copy(anchor).project(renderedCamera)
       const anchorX = (projected.x * 0.5 + 0.5) * width
       const anchorY = (0.5 - projected.y * 0.5) * height
       let w = labelSizes.get(label)
@@ -280,32 +320,40 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
       else flight = undefined
     }
     controls.update()
+    if (view === 'orbit') syncPerspectiveCamera()
+    renderedCamera = view === 'orbit' ? perspectiveCamera : camera
     if (view === 'orbit' && !reducedMotion.matches && !document.hidden) {
-      camera.updateMatrixWorld()
-      viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      viewProjection.multiplyMatrices(renderedCamera.projectionMatrix, renderedCamera.matrixWorldInverse)
       visibleArea.setFromProjectionMatrix(viewProjection)
       if (visibleArea.intersectsObject(plazaFlag.cloth)) {
         plazaFlag.wave(time)
         if (!frame) flagTimer = window.setTimeout(schedule, 32)
       }
     }
-    renderer.render(scene, camera)
+    renderer.render(scene, renderedCamera)
     renderLabels()
-    right.setFromMatrixColumn(camera.matrixWorld, 0)
-    cameraUp.setFromMatrixColumn(camera.matrixWorld, 1)
+    right.setFromMatrixColumn(renderedCamera.matrixWorld, 0)
+    cameraUp.setFromMatrixColumn(renderedCamera.matrixWorld, 1)
     const angle = Math.atan2(northDirection.dot(right), northDirection.dot(cameraUp))
     needle.style.transform = 'rotate(' + angle + 'rad)'
-    const pixelsPerMeter = (width * camera.zoom) / (camera.right - camera.left)
+    const groundDepth = view === 'orbit'
+      ? -scaleReference.copy(controls.target).setY(0).applyMatrix4(renderedCamera.matrixWorldInverse).z
+      : 1
+    const pixelsPerMeter = width * renderedCamera.projectionMatrix.elements[0] / (2 * groundDepth)
     const niceScale = [100, 50, 25, 20, 10, 5, 2, 1].find((span) => span * pixelsPerMeter <= 84) ?? 1
     scale.style.width = Math.round(niceScale * pixelsPerMeter) + 'px'
-    const text = niceScale + ' 米'
+    const text = (view === 'orbit' ? '约 ' : '') + niceScale + ' 米'
     if (scaleLabel.textContent !== text) scaleLabel.textContent = text
   }
 
   function pick(event: PointerEvent): string | undefined {
     const rect = renderer.domElement.getBoundingClientRect()
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
-    selection.setFromCamera(pointer, camera)
+    selection.setFromCamera(pointer, renderedCamera)
+    viewDirection.setFromMatrixColumn(renderedCamera.matrixWorld, 2).negate()
+    const depthPerMeter = selection.ray.direction.dot(viewDirection)
+    selection.near = renderedCamera.near / depthPerMeter
+    selection.far = renderedCamera.far / depthPerMeter
     return selection.intersectObjects(pickables, false)[0]?.object.userData.place as string | undefined
   }
 
