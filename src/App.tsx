@@ -167,10 +167,12 @@ export default function App() {
           <button type="button" aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}><Map size={16} aria-hidden="true" />俯视地图</button>
         </div>
         <div className="header-actions">
-          <a className="tour-link" href={campusPanorama} target="_blank" rel="noreferrer">
+          <a className="header-action" href={campusPanorama} target="_blank" rel="noreferrer">
             <Binoculars size={17} aria-hidden="true" /><span>实景全景</span><ArrowUpRight className="external-icon" size={13} aria-hidden="true" />
           </a>
-          <button className="icon-button" type="button" title="关于校园地图" aria-label="关于校园地图" aria-haspopup="dialog" onClick={() => setShowAbout(true)}><Info size={20} strokeWidth={1.7} aria-hidden="true" /></button>
+          <button className="header-action" type="button" aria-haspopup="dialog" onClick={() => setShowAbout(true)}>
+            <Info size={17} aria-hidden="true" /><span>关于作者</span>
+          </button>
         </div>
       </header>
 
