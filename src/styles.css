@@ -87,7 +87,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, canvas:focus-visible
   outline-offset: 3px;
 }
 
-button:active:not(:disabled), .tour-link:active, .panorama-button:active { transform: translateY(1px); }
+button:active:not(:disabled), .header-action:active, .panorama-button:active { transform: translateY(1px); }
 
 h1, h2, h3, p, ul { margin: 0; }
 
@@ -108,7 +108,7 @@ ul { padding: 0; list-style: none; }
 
 .masthead {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: var(--space-4);
   min-height: 78px;
@@ -168,7 +168,7 @@ ul { padding: 0; list-style: none; }
   min-width: 0;
 }
 
-.tour-link, .icon-button, .plain-button {
+.header-action, .icon-button, .plain-button {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -182,12 +182,12 @@ ul { padding: 0; list-style: none; }
   font-weight: 650;
 }
 
-.tour-link, .plain-button { padding: 0 var(--space-3); }
-.tour-link { font-size: 13px; }
+.header-action, .plain-button { padding: 0 var(--space-3); }
+.header-action { font-size: 13px; }
 .icon-button { width: 38px; }
-.icon-button svg, .tour-link svg { flex: 0 0 auto; }
+.icon-button svg, .header-action svg { flex: 0 0 auto; }
 
-.tour-link:hover, .icon-button:hover, .plain-button:hover {
+.header-action:hover, .icon-button:hover, .plain-button:hover {
   background: var(--school-blue-soft);
   border-color: var(--strong-line);
 }
@@ -764,7 +764,7 @@ ul { padding: 0; list-style: none; }
   .view-switch { grid-row: 2; grid-column: 1 / -1; width: 100%; }
   .view-switch button { flex: 1 1 0; }
   .school-lockup { width: min(100%, 190px); }
-  .tour-link { font-size: 12px; min-height: 34px; padding: 0 var(--space-2); gap: 5px; }
+  .header-action { font-size: 12px; min-height: 34px; padding: 0 var(--space-2); gap: 5px; }
   .icon-button { min-height: 34px; width: 34px; }
   .workspace { display: flex; flex-direction: column; }
   .map-viewport { height: clamp(343px, 55svh, 560px); }
