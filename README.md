@@ -95,4 +95,4 @@ npm run dev
 
 感谢 **24 届 3 班陈青阳学长**提供高中本部校园平面图，帮助核对中心花园长亭、高尔夫练习区和部分建筑的楼内布置。
 
-感谢 **jin-yk** 提供 Metashape 室外实测图，帮助校正科创楼、科学楼及相邻步道的位置。[Issue #2](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2)
+感谢 **jin-yk** 提供 Metashape 室外实测图，帮助校正科创楼、科学楼及相邻步道的位置。他还建议三维地图采用透视投影，首页据此改用轻透视。[Issue #2](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) · [Issue #7](https://github.com/NemoArce2007/shsbnu-campus-map/issues/7)
