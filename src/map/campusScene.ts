@@ -1,11 +1,17 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { landscapeMaterials } from './surfaces'
+import { planting } from './planting'
+import { addPavilion } from './pavilion'
+import { sportsEquipment } from './sportsEquipment'
+import { seeded } from './buildingMaterials'
 import { addCampusBuildings } from './campusBuildings'
 import {
   bridgeLandings, campusFence, cuihuWater, distanceToWorld, footprint, gardenFootprint, gardenJunction, gardenPaths,
   gardenStepPaths, golfGreen, longPavilionRing, mapBounds, mottoStonePosition, sailsPosition, southCourt,
   southeastFootprints, ways, westGardenWater, westGardenWaterIsland, type Point,
 } from '../data/campus'
-import { atHeight, centroid, circle, clipPolygon, distance, inset, mix, openRing, outline, rectangle, ribbon, roadSurface, solid, surface } from './geometry'
+import { atHeight, circle, clipPolygon, distance, inset, mix, openRing, outline, rectangle, ribbon, roadSurface, solid, surface } from './geometry'
 import { addGardenMonuments } from './gardenMonuments'
 import { addPlazaFlag } from './plazaFlag'
 
@@ -14,20 +20,17 @@ function material(color: string, roughness = 0.84): THREE.MeshStandardMaterial {
 }
 
 const colors = {
-  slab: '#ddd4bd', slabWalls: '#bdb194', soil: '#e4d7bf', campus: '#e5dbc3',
-  path: '#dfd2b7', plaza: '#e4d9c3', paver: '#c9bda7', street: '#a7a499', line: '#e3dfcb', forecourt: '#b5b2a8',
+  slab: '#ddd4bd', slabWalls: '#bdb194', soil: '#e4d7bf', campus: '#dcd9cb',
+  path: '#dcd7cc', plaza: '#f1d9cc', paver: '#e8b558', street: '#918f8a', avenue: '#82827e', line: '#e3dfcb', forecourt: '#b5b2a8',
   contextRoof: '#c9c5b6', contextWall: '#d5caba',
-  white: '#eee8d8', paleWall: '#ded8c5',
-  silver: '#b7c6c7',
+  white: '#eee8d8',
   track: '#bc604f', trackEdge: '#ae5748', trackLine: '#f3dfc7', fieldLine: '#f1f0d5',
   turf1: '#658c56', turf2: '#71995e', turfEdge: '#527848',
-  court: '#487d99', courtKey: '#6e9da9', badminton: '#629885',
-  park: '#94a972', parkDark: '#859d68', gardenPaving: '#cdbfa8', golfFringe: '#779668', golfTurf: '#69945f',
-  water: '#4f91a2', shore: '#bec3a3',
+  court: '#336fad', courtKey: '#51a9bc', badminton: '#629885',
+  park: '#94ae65', parkDark: '#88a65e', gardenPaving: '#d3cabb', golfFringe: '#6e9353', golfTurf: '#74ab55',
+  water: '#4f91a2', shore: '#aea58b', bank: '#bfb59c', runner: '#ad3d32',
   bridgeStone: '#dbcebb', bridgeDeck: '#c3b09e',
   footstep: '#d0cabe',
-  tree1: '#668753', tree2: '#7c9b5d', tree3: '#96ac68', bark: '#96876b',
-  pavilion: '#345b57', pavilionBase: '#b5ad8e', pavilionPost: '#80443b',
 }
 
 type Finish = keyof typeof colors
@@ -42,7 +45,9 @@ export function createCampusScene() {
   const selectionOutlines = new Map<string, THREE.Object3D>()
   const materials = new Map<Finish, THREE.MeshStandardMaterial>()
   const boxes = new Map<Finish, BatchItem[]>()
-  const leaves = new Map<Finish, BatchItem[]>()
+  const landscape = landscapeMaterials()
+  const plants = planting(map, landscape.shade.spot)
+  const ground = new Map<Finish, THREE.BufferGeometry[]>()
   const schoolBlue = '#0055a0'
   const selectedMaterial = new THREE.LineBasicMaterial({ color: schoolBlue, transparent: true, opacity: 0.9 })
 
@@ -74,6 +79,7 @@ export function createCampusScene() {
     let value = materials.get(key)
     if (!value) {
       value = material(colors[key])
+      landscape.apply(key, value)
       materials.set(key, value)
     }
     return value
@@ -85,14 +91,24 @@ export function createCampusScene() {
     pickables.push(mesh)
   }
 
-  function sheet(points: Point[], elevation: number, key: Finish, id?: string, group = map): void {
-    const mesh = surface(points, elevation, finish(key))
-    group.add(mesh)
-    mark(mesh, id)
+  // Batch non-interactive markings (pitch lines, paving, etc.) by finish.
+  // Pickable surfaces retain their own bounds for ray casting.
+  function groundMesh(mesh: THREE.Mesh, key: Finish, id?: string): void {
+    if (id) {
+      map.add(mesh)
+      mark(mesh, id)
+    } else {
+      if (!ground.has(key)) ground.set(key, [])
+      ground.get(key)!.push(mesh.geometry.translate(0, mesh.position.y, 0))
+    }
   }
 
-  function stripe(points: Point[], width: number, elevation: number, key: Finish, group = map): void {
-    group.add(ribbon(points, width, elevation, finish(key)))
+  function sheet(points: Point[], elevation: number, key: Finish, id?: string): void {
+    groundMesh(surface(points, elevation, finish(key)), key, id)
+  }
+
+  function stripe(points: Point[], width: number, elevation: number, key: Finish): void {
+    groundMesh(ribbon(points, width, elevation, finish(key)), key)
   }
 
   function instance(batches: Map<Finish, BatchItem[]>, key: Finish, position: THREE.Vector3, size: THREE.Vector3, rotation = 0): void {
@@ -122,14 +138,6 @@ export function createCampusScene() {
   const plaza: Point[] = [[397, 185], [472, 181], [493, 212], [510, 251], [496, 275], [438, 281], [402, 262]]
   sheet(plaza, 0.06, 'plaza', 'square')
   const plazaFlag = addPlazaFlag(map, [410, 204])
-  for (let x = 402; x < 510; x += 15) {
-    const line = clipPolygon(plaza, { west: x, east: x + 0.65, north: 179, south: 284 })
-    if (line.length >= 3) sheet(line, 0.063, 'paver')
-  }
-  for (let z = 186; z < 282; z += 16) {
-    const line = clipPolygon(plaza, { west: 395, east: 514, north: z, south: z + 0.65 })
-    if (line.length >= 3) sheet(line, 0.064, 'paver')
-  }
 
   for (const { id, tags, points } of ways) {
     if (!tags.highway || id === 1493908531) continue
@@ -152,7 +160,7 @@ export function createCampusScene() {
     }
   }
   for (const polygon of roadSurface(footprint(1493908531), 32, mapBounds)) {
-    sheet(polygon, 0.087, 'path', 'avenue')
+    sheet(polygon, 0.087, 'avenue', 'avenue')
   }
   const entryPaving: Point[] = [[27, 131], [72, 128], [104, 278], [38, 280]]
   sheet(entryPaving, 0.094, 'forecourt', 'gate')
@@ -171,8 +179,10 @@ export function createCampusScene() {
     context.add(solid(points, height, 0.05, finish('contextRoof'), finish('contextWall')))
   }
 
-  addCampusBuildings(map, mark, highlight)
+  for (const ring of [...unchangedBuildings.map(footprint), ...Object.values(southeastFootprints), longPavilionRing]) landscape.shade.ring(ring)
+  const updateDetail = addCampusBuildings(map, mark, highlight)
 
+  const equipment = sportsEquipment(map, mark)
   const turf = openRing(footprint(665145429))
   const atField = (u: number, v: number): Point => mix(mix(turf[0], turf[1], u), mix(turf[3], turf[2], u), v)
   const oval = (spread: number, near: number, far: number, bend: number): Point[] => {
@@ -212,44 +222,51 @@ export function createCampusScene() {
     const center = football(0.5, end)
     const left = football(0.405, end)
     const right = football(0.595, end)
-    const yaw = -Math.atan2(right[1] - left[1], right[0] - left[0])
-    cuboid(left, 0.98, 0.13, 1.65, 0.13, 'white', yaw)
-    cuboid(right, 0.98, 0.13, 1.65, 0.13, 'white', yaw)
-    cuboid(center, 1.82, distance(left, right), 0.13, 0.13, 'white', yaw)
+    equipment.goal(center, football(0.5, 0.5), distance(left, right))
   }
 
   function court(points: Point[], id: string, kind: 'basketball' | 'volleyball' | 'badminton'): void {
     const ring = openRing(points)
-    const point = (u: number, v: number) => mix(mix(ring[0], ring[1], u), mix(ring[3], ring[2], u), v)
-    const line = (coords: Point[]) => stripe(coords.map(([u, v]) => point(u, v)), 0.157, 0.207, 'fieldLine')
-    sheet(ring, 0.154, kind === 'badminton' ? 'badminton' : 'court', id)
+    // The survey shows play running east–west on both basketball courts.
+    // These four rings all have their long dimension along edge 0 → 3.
+    const point = (u: number, v: number) => mix(mix(ring[0], ring[3], u), mix(ring[1], ring[2], u), v)
+    const line = (coords: Point[]) => stripe(coords.map(([u, v]) => point(u, v)), 0.096, 0.207, 'fieldLine')
+    if (kind === 'basketball') {
+      sheet([point(0.06, 0.1), point(0.94, 0.1), point(0.94, 0.9), point(0.06, 0.9)], 0.154, 'court', id)
+    } else sheet(ring, 0.154, kind === 'badminton' ? 'badminton' : 'court', id)
     line([[0.06, 0.10], [0.94, 0.10], [0.94, 0.9], [0.06, 0.9], [0.06, 0.10]])
     line([[0.5, 0.1], [0.5, 0.9]])
     if (kind === 'basketball') {
-      stripe(circle(point(0.5, 0.5), 8), 0.145, 0.212, 'fieldLine')
+      const center = circle(point(0.5, 0.5), 7.2)
+      sheet(center, 0.178, 'courtKey')
+      stripe(center, 0.096, 0.212, 'fieldLine')
       for (const u of [0.06, 0.94]) {
         const direction = u < 0.5 ? 1 : -1
         const lane = u + direction * 0.18
-        sheet([point(u, 0.34), point(lane, 0.34), point(lane, 0.66), point(u, 0.66)], 0.16, 'courtKey')
+        sheet([point(u, 0.34), point(lane, 0.34), point(lane, 0.66), point(u, 0.66)], 0.178, 'courtKey')
         line([[u, 0.34], [lane, 0.34], [lane, 0.66], [u, 0.66]])
-        const arc: Point[] = Array.from({ length: 22 }, (_, n) => {
-          const t = n / 21 * Math.PI
-          return point(u + direction * Math.sin(t) * 0.255, 0.5 - Math.cos(t) * 0.36)
+        stripe(circle(point(lane, 0.5), 7.2), 0.09, 0.211, 'fieldLine')
+        const arc: Point[] = Array.from({ length: 32 }, (_, n) => {
+          const t = n / 31 * Math.PI
+          return point(u + direction * (0.054 + Math.sin(t) * 0.205), 0.5 - Math.cos(t) * 0.364)
         })
-        stripe(arc, 0.145, 0.209, 'fieldLine')
-        const yaw = -Math.atan2(ring[1][1] - ring[0][1], ring[1][0] - ring[0][0])
-        cuboid(point(u, 0.5), 1.43, 0.13, 2.6, 0.13, 'silver', yaw)
-        cuboid(point(u + direction * 0.037, 0.5), 2.7, 0.10, 0.66, 1.56, 'white', yaw)
+        stripe([point(u, 0.136), ...arc, point(u, 0.864)], 0.098, 0.209, 'fieldLine')
+        equipment.basket(point(u, 0.5), point(0.5, 0.5))
       }
     } else {
       line([[0.35, 0.10], [0.35, 0.9]])
       line([[0.65, 0.10], [0.65, 0.9]])
-      for (const v of [0.08, 0.92]) cuboid(point(0.5, v), 0.98, 0.097, 1.65, 0.097, 'white')
+      equipment.divider(point(0.5, 0.08), point(0.5, 0.92), id)
     }
   }
 
-  court(footprint(665145427), 'basketball', 'basketball')
-  court(footprint(665145428), 'basketball', 'basketball')
+  const westCourt = footprint(665145427)
+  const eastCourt = footprint(665145428)
+  sheet([westCourt[0], westCourt[1], eastCourt[2], eastCourt[3]], 0.131, 'courtKey', 'basketball')
+  equipment.backstop(westCourt[0], eastCourt[3])
+  equipment.backstop(eastCourt[3], mix(eastCourt[3], eastCourt[2], 0.82))
+  court(westCourt, 'basketball', 'basketball')
+  court(eastCourt, 'basketball', 'basketball')
   court(footprint(665145430), 'volleyball', 'volleyball')
   court([[373, 30], [434, 24], [458, 102], [391, 109]], 'badminton', 'badminton')
 
@@ -263,9 +280,26 @@ export function createCampusScene() {
   for (const { points, width } of gardenPaths) stripe(points, width, 0.137, 'gardenPaving')
   sheet(circle(gardenJunction, 7, 8), 0.138, 'gardenPaving')
 
+  const stoneVariation = seeded(7482)
+  function waterBoundary(points: Point[]): Point[] {
+    const curve = new THREE.CatmullRomCurve3(openRing(points).map(([x, z]) => new THREE.Vector3(x, 0, z)), true)
+    const count = Math.ceil(distanceToWorld(curve.getLength()) / 0.68)
+    const edge = curve.getSpacedPoints(count).map(({ x, z }): Point => [x, z])
+    stripe(edge, 0.45, 0.145, 'shore')
+    landscape.shade.ring(edge)
+    for (let i = 0; i < count; i++) {
+      const a = edge[i]
+      const b = edge[i + 1]
+      const at = mix(a, b, 0.5)
+      // The channel continues below the bridge, with no coping across its ramps.
+      if (at[0] > 722 && at[0] < 741 && at[1] > 313 && at[1] < 345) continue
+      const yaw = Math.atan2(a[1] - b[1], b[0] - a[0])
+      cuboid(at, 0.163, distance(a, b) - 0.012, 0.16 + stoneVariation() * 0.055, 0.29, stoneVariation() < 0.28 ? 'shore' : 'bank', yaw)
+    }
+    return edge
+  }
   function addWater(ring: Point[], place: string, islands: Point[][] = []): void {
-    for (const boundary of [ring, ...islands]) stripe([...boundary, boundary[0]], 0.59, 0.145, 'shore')
-    const water = surface(ring, 0.151, finish('water'), islands)
+    const water = surface(waterBoundary(ring), 0.151, finish('water'), islands.map(waterBoundary))
     map.add(water)
     mark(water, place)
   }
@@ -313,9 +347,12 @@ export function createCampusScene() {
     mark(mesh, 'bridge')
   }
   archStrip(-0.09, 0.26, bridgeWidth, 0, 'bridgeDeck')
+  archStrip(0.171, 0.014, 1.41, 0, 'runner')
   for (const edge of [-0.88, 0.88]) {
     archStrip(0.16, 0.16, 0.27, edge, 'bridgeStone')
     archStrip(0.68, 0.12, 0.20, edge, 'bridgeStone')
+    archStrip(0.8, 0.043, 0.235, edge, 'white')
+    archStrip(0.045, 0.049, 0.30, edge, 'bridgeStone')
     for (let i = 0; i <= 16; i++) {
       const u = i / 16
       const pier = i % 4 === 0
@@ -324,27 +361,19 @@ export function createCampusScene() {
       const post = bridge.localToWorld(new THREE.Vector3(span * u, rise + (pier ? 0.56 : 0.48), edge))
       const size = new THREE.Vector3(width, pier ? 0.69 : 0.45, width)
       instance(boxes, 'bridgeStone', post, size, bridge.rotation.y)
+      if (pier) {
+        for (const [y, w, h] of [[0.34, 0.29, 0.13], [0.87, 0.29, 0.09], [0.96, 0.20, 0.10], [1.03, 0.14, 0.05]]) {
+          const center = bridge.localToWorld(new THREE.Vector3(span * u, rise + y, edge))
+          instance(boxes, 'bridgeStone', center, new THREE.Vector3(w, h, w), bridge.rotation.y)
+        }
+      }
     }
   }
 
-  const pavilionPosition = centroid(footprint(1491379803))
-  map.add(solid(footprint(1491379803), 0.35, 0.12, finish('paleWall'), finish('pavilionBase')))
-  for (const post of openRing(circle(pavilionPosition, 7.4, 6))) cuboid(post, 1.42, 0.25, 2.01, 0.25, 'pavilionPost')
-  const eaves = [[0, -0.03], [1.9, -0.03], [2.37, 0.06], [2.48, 0.21], [1.71, 0.43], [1.2, 0.74], [0.58, 1.06], [0, 1.22]]
-  const pavilionRoof = new THREE.Mesh(new THREE.LatheGeometry(eaves.map(([radius, y]) => new THREE.Vector2(radius, y)), 6), finish('pavilion'))
-  pavilionRoof.position.copy(atHeight(pavilionPosition, 2.41))
-  pavilionRoof.castShadow = true
-  map.add(pavilionRoof)
-  mark(pavilionRoof, 'pavilion')
-
+  addPavilion(map, mark)
   addGardenMonuments(map, mark)
 
-  let seed = 2064
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-  const leafColors = ['tree1', 'tree2', 'tree3'] as const
+  const random = seeded(2064)
   const plantingObstacles = [
     ...unchangedBuildings.map(footprint), ...Object.values(southeastFootprints),
     entryPaving, turf, plaza, cuihuWater, westGardenWater, golfGreen, longPavilionRing, southCourt,
@@ -378,21 +407,17 @@ export function createCampusScene() {
   }
   function tree(at: Point, scale: number, tint: number): void {
     if (!plantingSpace(at)) return
-    const r = (1.4 + random() * 0.4) * scale
-    const h = (4.2 + random() * 1.5) * scale
-    cuboid(at, h * 0.4, scale * 0.26, h * 0.79, scale * 0.27, 'bark')
-    const base = atHeight(at, h * 0.66)
-    instance(leaves, leafColors[tint], base.clone(), new THREE.Vector3(r * 1.08, r * 1.06, r))
-    for (let i = 0; i < 3; i++) {
-      const angle = (i / 3) * Math.PI * 2 + random() * 0.42
-      const position = base.clone().add(new THREE.Vector3(Math.cos(angle) * r * 0.64, 0.52 + random() * r * 0.48, Math.sin(angle) * r * 0.62))
-      instance(leaves, leafColors[(tint + i) % 3], position, new THREE.Vector3(r * 0.81, r * 1.05, r * 0.73), angle)
-    }
+    plants.tree(at, scale, tint)
   }
   for (const id of [1493908532, 1493908533]) {
     const [a, b] = footprint(id)
     const count = Math.round(distance(a, b) / 6.05)
-    for (let i = 0; i <= count; i++) tree(mix(a, b, i / count), 0.8 + random() * 0.28, i % 3)
+    for (let i = 0; i <= count; i++) {
+      const at = mix(a, b, i / count)
+      if (!plantingSpace(at)) continue
+      plants.tree(at, 0.92 + random() * 0.27, i % 3)
+      plants.planter(at)
+    }
   }
   const gardenTrees: Point[] = [
     [582, 291], [610, 288], [641, 283], [678, 288], [701, 302], [792, 283], [804, 307], [807, 346],
@@ -402,6 +427,24 @@ export function createCampusScene() {
   for (const [index, point] of gardenTrees.entries()) tree(point, 0.85 + random() * 0.42, index % 3)
   for (const [index, point] of ([[91, 643], [95, 603], [88, 545], [87, 491], [74, 433], [73, 389], [967, 143], [974, 170], [966, 205], [975, 367], [975, 413], [978, 455], [978, 493], [364, 698], [391, 705], [415, 708], [422, 681], [420, 648], [682, 652], [715, 637]] as Point[]).entries()) {
     tree(point, 0.68 + random() * 0.26, index % 3)
+  }
+
+  // Low clipped shrubs flank the open side of the pavilion.
+  for (const point of [[717, 284], [741, 368], [720, 426], [634, 409]] as Point[]) plants.lamp(point)
+  for (const [x, z] of [[746, 275], [748, 279], [758, 282], [762, 280], [766, 278], [769, 274]]) {
+    plants.bush([x, z], 0.57, 0.75, 0.62, 3)
+  }
+
+  for (const [x, z] of [
+    [743, 302], [752, 297], [765, 295], [776, 299], [786, 315], [792, 327],
+    [774, 347], [763, 351], [748, 352], [681, 343], [694, 342], [703, 338],
+    [614, 302], [604, 329], [614, 348], [633, 330], [650, 368], [632, 369],
+  ]) {
+    const center: Point = [x, z]
+    if (!plantingSpace(center)) continue
+    plants.bush(center, 0.51, 0.98, 0.58, 0)
+    const other: Point = [x + 4, z]
+    if (plantingSpace(other)) plants.bush(other, 0.43, 0.66, 0.47, 3)
   }
 
   const borderMaterial = new THREE.LineDashedMaterial({ color: schoolBlue, dashSize: 2.6, gapSize: 1.55, transparent: true, opacity: 0.88 })
@@ -427,7 +470,12 @@ export function createCampusScene() {
   }
 
   batchMeshes(boxes, new THREE.BoxGeometry())
-  batchMeshes(leaves, new THREE.IcosahedronGeometry(1, 1))
+  for (const [key, pieces] of ground) {
+    const mesh = new THREE.Mesh(mergeGeometries(pieces), finish(key))
+    mesh.receiveShadow = true
+    map.add(mesh)
+  }
+  plants.finish()
 
-  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag }
+  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, updateDetail }
 }

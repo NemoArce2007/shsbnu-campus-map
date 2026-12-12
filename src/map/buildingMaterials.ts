@@ -9,7 +9,7 @@ const paint = {
   foliageRoof: '#526d4c', greenMembrane: '#497e68', silverRoof: '#dce1df',
   glassBlue: '#577987', glassDark: '#384c58', glassReflect: '#7d9aa5',
   anodized: '#99a6aa', darkFrame: '#4a5054', whiteFrame: '#bfc5c5',
-  lime: '#9c9d63', copper: '#8f5c50', soot: '#3e454a', terracotta: '#aa715d',
+  lime: '#a8ac52', copper: '#8f5c50', soot: '#3e454a', terracotta: '#aa715d',
   whiteEnamel: '#e9ebe8', brickRed: '#7c443d', gardenConcrete: '#b9bdb5',
   metalDeck: '#c2c8c4', steelLouver: '#a0a9ab', tealLouver: '#6c888d', polishedStone: '#474044',
 } as const
@@ -17,13 +17,14 @@ const paint = {
 export type BuildingFinish = keyof typeof paint
 
 const brick = new Set<BuildingFinish>(['diningBrick', 'studyBrick', 'salmonBrick', 'staffBrick', 'scienceBrick'])
-const mineral = new Set<BuildingFinish>(['granite', 'cement', 'roofMembrane', 'grayRoof', 'greenMembrane', 'foliageRoof'])
-const panel = new Set<BuildingFinish>(['lightPanel', 'grayPanel', 'polishedStone'])
-const glazing = new Set<BuildingFinish>(['glassBlue', 'glassDark', 'glassReflect'])
+const mineral = new Set<BuildingFinish>(['granite', 'cement'])
+const membrane = new Set<BuildingFinish>(['roofMembrane', 'grayRoof', 'greenMembrane', 'foliageRoof'])
+const panel = new Set<BuildingFinish>(['lightPanel', 'grayPanel'])
+export const glazing = new Set<BuildingFinish>(['glassBlue', 'glassDark', 'glassReflect'])
 
-function canvasTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => void, repeats?: [number, number]): THREE.CanvasTexture {
+export function canvasTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => void, repeats?: [number, number], resolution = 256): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
-  const size = canvas.width = canvas.height = 256
+  const size = canvas.width = canvas.height = resolution
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Building textures need a 2D canvas')
   draw(ctx, size)
@@ -37,7 +38,7 @@ function canvasTexture(draw: (ctx: CanvasRenderingContext2D, size: number) => vo
   return texture
 }
 
-function seeded(seed: number) {
+export function seeded(seed: number) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
@@ -93,6 +94,50 @@ function grain(color: string, seams: boolean, fine: boolean): THREE.Texture {
   }, seams ? [1.32, 0.9] : [2.75, 2.75])
 }
 
+function roofCover(color: string): THREE.Texture {
+  return canvasTexture((ctx, size) => {
+    const random = seeded(284)
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, size, size)
+    for (let i = 0; i < 4; i++) {
+      const x = i * size / 4
+      ctx.fillStyle = i % 2 ? '#ffffff03' : '#00000003'
+      ctx.fillRect(x, 0, size / 4, size)
+      ctx.fillStyle = '#24272738'
+      ctx.fillRect(x, 0, 1.5, size)
+      ctx.fillRect(x, Math.floor(random() * size), size / 4, 1)
+      ctx.fillStyle = '#ffffff30'
+      ctx.fillRect(x + 1.5, 0, 1, size)
+    }
+  }, [5.2, 7.2])
+}
+
+function stoneCladding(): THREE.Texture {
+  return canvasTexture((ctx, size) => {
+    const random = seeded(42)
+    const light = ctx.createLinearGradient(0, 0, 0, size)
+    light.addColorStop(0, '#685d62')
+    light.addColorStop(0.47, '#463c40')
+    light.addColorStop(0.68, '#382d32')
+    light.addColorStop(1, '#534549')
+    ctx.fillStyle = light
+    ctx.fillRect(0, 0, size, size)
+    for (let i = 0; i < 9500; i++) {
+      ctx.fillStyle = i % 3 ? '#100c101a' : '#fff4ef1f'
+      ctx.fillRect(random() * size, random() * size, random() * 1.6, random() * 2)
+    }
+    for (let i = 0; i < 6; i++) {
+      const y = i * size / 6
+      ctx.fillStyle = '#21191d'
+      ctx.fillRect(0, y, size, 1)
+      ctx.fillStyle = '#afa5a89c'
+      ctx.fillRect(0, y + 1, size, 0.75)
+    }
+    ctx.fillStyle = '#150f15a6'
+    ctx.fillRect(0, 0, 1.6, size)
+  }, [1.66, 2.74])
+}
+
 function glass(color: string): THREE.Texture {
   return canvasTexture((ctx, size) => {
     ctx.fillStyle = color
@@ -104,6 +149,19 @@ function glass(color: string): THREE.Texture {
     reflection.addColorStop(1, 'rgba(45,56,57,0.44)')
     ctx.fillStyle = reflection
     ctx.fillRect(0, 0, size, size)
+    // A shaded head and jambs give a recessed reveal without four extra
+    // blocks per window. Keep the reflected sky lighter above the transom.
+    for (const extent of [[0, 33], [17, 0]]) {
+      const shade = ctx.createLinearGradient(0, 0, extent[0], extent[1])
+      shade.addColorStop(0, 'rgba(9,21,31,0.68)')
+      shade.addColorStop(1, 'rgba(9,21,31,0)')
+      ctx.fillStyle = shade
+      ctx.fillRect(0, 0, size, size)
+    }
+    ctx.fillStyle = '#e1eff419'
+    ctx.fillRect(0, size * 0.21, size, 3)
+    ctx.fillStyle = '#c5dce012'
+    ctx.fillRect(0, size * 0.8, size, size * 0.2)
   })
 }
 
@@ -117,6 +175,8 @@ export function createBuildingMaterials() {
     if (brick.has(key)) map = masonry(color)
     else if (panel.has(key)) map = grain(color, true, true)
     else if (mineral.has(key)) map = grain(color, false, false)
+    else if (membrane.has(key)) map = roofCover(color)
+    else if (key === 'polishedStone') map = stoneCladding()
     else if (glazing.has(key)) map = glass(color)
     material = new THREE.MeshStandardMaterial({
       color: map ? '#ffffff' : color,

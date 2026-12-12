@@ -45,6 +45,8 @@ const exteriorViews = new Map(Object.entries({
 }))
 const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7]])
 const monumentViews = new Map(Object.entries({
+  pavilion: { direction: new THREE.Vector3(-0.43, 0.38, 1), elevation: 2.3, zoom: 20 },
+  basketball: { direction: new THREE.Vector3(0.17, 3.65, 1), elevation: 1.1, zoom: 3.65 },
   // Look over 博学楼 from the north so the inscription is visible at the normal orbit radius.
   'motto-stone': { direction: new THREE.Vector3(-0.28, 2.72, -1), elevation: 0.95, zoom: 18 },
   'three-sails': { direction: new THREE.Vector3(-0.55, 0.99, 1), elevation: 1.91, zoom: 8.8 },
@@ -95,7 +97,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
 
-  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag } = createCampusScene()
+  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, updateDetail } = createCampusScene()
   const viewProjection = new THREE.Matrix4()
   const visibleArea = new THREE.Frustum()
   // Both views use the same pan, orbit and zoom controls for framing.
@@ -330,6 +332,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
         if (!frame) flagTimer = window.setTimeout(schedule, 32)
       }
     }
+    updateDetail(renderer.domElement.height * camera.zoom / (2 * camera.top))
     renderer.render(scene, renderedCamera)
     renderLabels()
     right.setFromMatrixColumn(renderedCamera.matrixWorld, 0)
@@ -472,12 +475,16 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
           geometries.add(object.geometry)
           for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material)
         }
+        if (object instanceof THREE.InstancedMesh) object.dispose()
         if (object instanceof THREE.DirectionalLight) object.shadow.dispose()
       })
       geometries.forEach((geometry) => geometry.dispose())
       const textures = new Set<THREE.Texture>()
       materials.forEach((material) => {
-        if (material instanceof THREE.MeshStandardMaterial && material.map) textures.add(material.map)
+        if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial) {
+          if (material.map) textures.add(material.map)
+          if (material.aoMap) textures.add(material.aoMap)
+        }
         material.dispose()
       })
       textures.forEach((texture) => texture.dispose())

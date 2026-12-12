@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { toWorld, type Point } from '../data/campus'
 import { atHeight, distance, inset, mix, openRing, solid } from './geometry'
-import { createBuildingMaterials, type BuildingFinish as Finish } from './buildingMaterials'
+import { createBuildingMaterials, glazing, type BuildingFinish as Finish } from './buildingMaterials'
 
 interface Wall {
   start: Point
@@ -16,6 +16,7 @@ interface WindowStyle {
   glass?: Finish
   panes?: number
   transom?: boolean
+  louvers?: boolean
 }
 
 type MassStyle = { wall: Finish; roof: Finish }
@@ -46,6 +47,9 @@ export function createBuildings(
 ) {
   const finish = createBuildingMaterials()
   const boxes = new Map<Finish, Box[]>()
+  const fine = new Map<Finish, Box[]>()
+  const closeDetails = new THREE.Group()
+  group.add(closeDetails)
 
   function mass(points: Point[], top: number, bottom: number, style: MassStyle, id?: string): void {
     const mesh = solid(points, top - bottom, bottom, finish(style.roof), finish(style.wall))
@@ -59,18 +63,19 @@ export function createBuildings(
     return wallFaces(points)
   }
 
-  function box(center: THREE.Vector3, width: number, height: number, depth: number, key: Finish, yaw = 0): void {
-    if (!boxes.has(key)) boxes.set(key, [])
-    boxes.get(key)!.push({ center, width, height, depth, yaw })
+  function box(center: THREE.Vector3, width: number, height: number, depth: number, key: Finish, yaw = 0, detail = false): void {
+    const batch = detail ? fine : boxes
+    if (!batch.has(key)) batch.set(key, [])
+    batch.get(key)!.push({ center, width, height, depth, yaw })
   }
 
-  function boxAt(point: Point, y: number, width: number, height: number, depth: number, key: Finish, yaw = 0): void {
-    box(atHeight(point, y), width, height, depth, key, yaw)
+  function boxAt(point: Point, y: number, width: number, height: number, depth: number, key: Finish, yaw = 0, detail = false): void {
+    box(atHeight(point, y), width, height, depth, key, yaw, detail)
   }
 
-  function onWall(wall: Wall, u: number, y: number, width: number, height: number, depth: number, key: Finish, offset = 0.08): void {
+  function onWall(wall: Wall, u: number, y: number, width: number, height: number, depth: number, key: Finish, offset = 0.08, detail = false): void {
     const center = atHeight(mix(wall.start, wall.end, u), y).addScaledVector(wall.outward, offset)
-    box(center, width, height, depth, key, wall.rotation)
+    box(center, width, height, depth, key, wall.rotation, detail)
   }
 
   function strip(wall: Wall, y: number, height: number, key: Finish, from = 0, to = 1, depth = 0.18, offset = 0.05): void {
@@ -84,9 +89,31 @@ export function createBuildings(
     onWall(wall, u, y, width, height, 0.065, glass, 0.161 + offset)
     for (let pane = 1; pane < panes; pane++) {
       const fraction = u + (pane / panes - 0.5) * width / wall.length
-      onWall(wall, fraction, y, 0.067, height, 0.06, frame, 0.2 + offset)
+      onWall(wall, fraction, y, 0.067, height, 0.06, frame, 0.2 + offset, true)
     }
-    if (transom) onWall(wall, u, y + height * 0.23, width, 0.066, 0.06, frame, 0.2 + offset)
+    if (transom) onWall(wall, u, y + height * 0.23, width, 0.066, 0.06, frame, 0.2 + offset, true)
+    if (y > 3.9 && height > 1 && width < 4) {
+      onWall(wall, u, y - height / 2 - 0.074, width + 0.26, 0.087, 0.33, frame, offset + 0.135, true)
+    }
+    if (options.louvers) {
+      for (let i = 0; i < 4; i++) {
+        onWall(wall, u, y + height / 2 - 0.064 - i * 0.112, width + 0.04, 0.047, 0.146, 'flashing', offset + 0.257, true)
+      }
+    }
+  }
+
+  function glassDoors(wall: Wall, u: number, width: number, sill: number, top: number): void {
+    const height = top - sill
+    windowAt(wall, u, sill + height / 2, width, height, {
+      panes: 4, frame: 'anodized', glass: 'glassDark', transom: true,
+    }, 0.14)
+    for (const side of [-1, 1]) {
+      onWall(wall, u + side * (width / 2 + 0.12) / wall.length, (sill + top) / 2, 0.18, height + 0.15, 0.45, 'anodized', 0.17)
+      const handle = u + side * 0.168 / wall.length
+      for (const h of [0.78, 1.46]) onWall(wall, handle, sill + h, 0.05, 0.045, 0.15, 'flashing', 0.4)
+      onWall(wall, handle, sill + 1.12, 0.045, 0.73, 0.049, 'whiteEnamel', 0.47)
+    }
+    onWall(wall, u, sill + 0.11, width, 0.15, 0.07, 'anodized', 0.34)
   }
 
   interface WindowRows {
@@ -98,9 +125,10 @@ export function createBuildings(
     start?: number
     end?: number
     offset?: number
+    openings?: { u: number; width: number }[]
   }
 
-  function windows(wall: Wall, { interval, levels, width, height, style, start = 0.04, end = 0.96, offset = 0 }: WindowRows): void {
+  function windows(wall: Wall, { interval, levels, width, height, style, start = 0.04, end = 0.96, offset = 0, openings = [] }: WindowRows): void {
     const span = (end - start) * wall.length
     if (span < 1.6) return
     const count = Math.max(1, Math.round(span / interval))
@@ -108,6 +136,7 @@ export function createBuildings(
     for (const y of levels) {
       for (let i = 0; i < count; i++) {
         const u = start + (end - start) * ((i + 0.5) / count)
+        if (openings.some((gap) => Math.abs(gap.u - u) * wall.length < (gap.width + paneWidth) / 2 + 0.13)) continue
         windowAt(wall, u, y, paneWidth, height, style, offset)
       }
     }
@@ -126,6 +155,7 @@ export function createBuildings(
       const run = depth - i * 0.31
       const height = (i + 1) * 0.16
       onWall(wall, u, 0.085 + height / 2, width, height, run, 'granite', run / 2)
+      onWall(wall, u, 0.075 + height, width, 0.035, 0.073, 'ivory', run - 0.025)
     }
   }
 
@@ -202,23 +232,39 @@ export function createBuildings(
     if (id) register(mesh, id)
   }
 
-  function finishBoxes(): void {
+  function finishBoxes(): THREE.Group {
     const geometry = new THREE.BoxGeometry()
     const transform = new THREE.Object3D()
-    for (const [key, instances] of boxes) {
+    function draw(key: Finish, instances: Box[], parent: THREE.Group) {
       const mesh = new THREE.InstancedMesh(geometry, finish(key), instances.length)
+      const tint = new THREE.Color()
       for (const [i, value] of instances.entries()) {
         transform.position.copy(value.center)
         transform.rotation.set(0, value.yaw, 0)
         transform.scale.set(value.width, value.height, value.depth)
         transform.updateMatrix()
         mesh.setMatrixAt(i, transform.matrix)
+        if (glazing.has(key)) {
+          const { x, y, z } = value.center
+          const light = 0.84 + 0.18 * Math.sin(17 * x + 83 * z + 14 * y) + 0.013 * y
+          mesh.setColorAt(i, tint.setRGB(light, light, light * 1.06))
+        }
       }
       mesh.receiveShadow = true
       mesh.castShadow = key === 'copper' || key === 'metalDeck' || key === 'ivory' || key === 'lightPanel'
-      group.add(mesh)
+      parent.add(mesh)
     }
+
+    // Instances have a single culling volume. Split large batches into
+    // nearby sections so a close-up doesn't draw the entire campus fence.
+    for (const [source, parent] of [[boxes, group], [fine, closeDetails]] as const) {
+      for (const [key, instances] of source) {
+        const chunk = 320
+        for (let i = 0; i < instances.length; i += chunk) draw(key, instances.slice(i, i + chunk), parent)
+      }
+    }
+    return closeDetails
   }
 
-  return { finish, block, boxAt, onWall, strip, windowAt, windows, canopy, steps, parapet, roofStep, hipRoof, plaque, add, finishBoxes }
+  return { finish, block, boxAt, onWall, strip, windowAt, windows, glassDoors, canopy, steps, parapet, roofStep, hipRoof, plaque, add, finishBoxes }
 }
