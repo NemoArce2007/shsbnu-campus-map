@@ -91,6 +91,7 @@ export function surface(points: Point[], height: number, material: THREE.Materia
 export function ribbon(points: Point[], width: number, height: number, material: THREE.Material): THREE.Mesh {
   const path = points.map(toWorld)
   const vertices: number[] = []
+  const uv: number[] = []
   const indices: number[] = []
   const closed = path[0][0] === path.at(-1)?.[0] && path[0][1] === path.at(-1)?.[1]
   const last = path.length - 1
@@ -101,6 +102,7 @@ export function ribbon(points: Point[], width: number, height: number, material:
     const nx = ((b[1] - a[1]) / length) * width * 0.5
     const nz = ((a[0] - b[0]) / length) * width * 0.5
     vertices.push(x + nx, height, z + nz, x - nx, height, z - nz)
+    uv.push(x + nx, -z - nz, x - nx, -z + nz)
     if (i < last) {
       const j = i * 2
       indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
@@ -108,6 +110,7 @@ export function ribbon(points: Point[], width: number, height: number, material:
   }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   const mesh = new THREE.Mesh(geometry, material)

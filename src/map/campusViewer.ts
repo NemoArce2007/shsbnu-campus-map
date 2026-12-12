@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { mapBounds, places, toWorld, type Place } from '../data/campus'
+import { mapBounds, petrifiedWoodPosition, places, toWorld, type Place } from '../data/campus'
 import { createCampusScene } from './campusScene'
 import { atHeight } from './geometry'
 
@@ -37,16 +37,21 @@ const exteriorViews = new Map(Object.entries({
   gate: new THREE.Vector3(-1, 0.31, 0.24),
   dorm: new THREE.Vector3(1, 0.55, 0.54),
   canteen: new THREE.Vector3(0.58, 0.64, 1),
-  gym: new THREE.Vector3(-0.95, 0.61, 0.43),
   art: new THREE.Vector3(-0.85, 0.49, 0.48),
   boxue: new THREE.Vector3(-0.25, 0.65, 1),
   hall: new THREE.Vector3(0.82, 0.92, -1),
   bridge: new THREE.Vector3(-1, 0.95, 0.48),
 }))
-const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7]])
+const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7], ['petrified-wood', 9]])
 const monumentViews = new Map(Object.entries({
+  pavilion: { direction: new THREE.Vector3(0.21, 0.34, -1), elevation: 2.17, halfHeight: 4.08, halfWidth: 4.87, radius: 6.96 },
+  gym: { direction: new THREE.Vector3(-1, 0.68, 0.2), elevation: 5.25, zoom: 6.05 },
+  garden: { direction: new THREE.Vector3(0.21, 0.88, 1), elevation: 1.2, zoom: 4.8 },
+  pond: { direction: new THREE.Vector3(-0.43, 0.67, 1), elevation: 0.81, zoom: 15.7 },
+  basketball: { direction: new THREE.Vector3(0.17, 3.65, 1), elevation: 1.1, zoom: 3.65 },
   // Look over 博学楼 from the north so the inscription is visible at the normal orbit radius.
   'motto-stone': { direction: new THREE.Vector3(-0.28, 2.72, -1), elevation: 0.95, zoom: 18 },
+  'petrified-wood': { direction: new THREE.Vector3(-0.21, 0.49, -1), elevation: 0.91, halfHeight: 2.21, halfWidth: 2.28, radius: 5.82 },
   'three-sails': { direction: new THREE.Vector3(-0.55, 0.99, 1), elevation: 1.91, zoom: 8.8 },
 }))
 const [west, north] = toWorld([mapBounds.west, mapBounds.north])
@@ -95,7 +100,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
 
-  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag } = createCampusScene()
+  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail } = createCampusScene()
   const viewProjection = new THREE.Matrix4()
   const visibleArea = new THREE.Frustum()
   // Both views use the same pan, orbit and zoom controls for framing.
@@ -134,6 +139,11 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const labelPlaces = [...places].sort((a, b) => a.priority - b.priority)
   const labelAnchors = new Map(places.map((place) => [place.id, atHeight(place.at, place.height)]))
+  // Seen from above, the north edge of the inclined marker projects higher
+  // than the trunks. Keep the label above both without moving the focus point.
+  const markerEdge = atHeight(petrifiedWoodPosition, 0.82)
+  markerEdge.z -= 1
+  const projectedEdge = new THREE.Vector3()
   let labelSizes = new WeakMap<HTMLButtonElement, number>()
   let width = 0
   let height = 0
@@ -142,7 +152,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   let active: Place | undefined
   let flight: Flight | undefined
   let frame = 0
-  let flagTimer = 0
+  let animationTimer = 0
   let disposed = false
   let pointerDown: { id: number; x: number; y: number } | undefined
   let multiTouch = false
@@ -166,16 +176,29 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     const distance = eyeOffset.length()
     const halfHeight = camera.top / camera.zoom
     const aspect = width / height
-    const viewDistance = Math.max(distance, halfHeight * Math.max(1, aspect) / perspectiveHalfAngle)
+    // A distant eye looking south would see 博学楼 in front of the plaque.
+    // Put the eye on the garden walk for this close-up.
+    const local = distance < orbitDistance - 0.01
+    const fullDistance = Math.max(orbitDistance, halfHeight * Math.max(1, aspect) / perspectiveHalfAngle)
+    const viewDistance = local ? THREE.MathUtils.lerp(distance, fullDistance, THREE.MathUtils.smoothstep(halfHeight, 5.35, 24))
+      : fullDistance
+    // Tilt up over the roof on the way out, instead of passing through the
+    // teaching block when the user backs away from the entrance.
+    const clearance = Math.max(0.245, 6.62 / viewDistance)
+    if (local && -eyeOffset.z > clearance * distance) {
+      eyeOffset.z = -clearance * distance
+      eyeOffset.y = Math.sqrt(Math.max(0, distance ** 2 - eyeOffset.x ** 2 - eyeOffset.z ** 2))
+    }
     const depthShift = viewDistance - distance
 
     // Match the orthographic framing at the target. Pull back for wide views to limit perspective.
     perspectiveCamera.position.copy(controls.target).addScaledVector(eyeOffset, viewDistance / distance)
-    perspectiveCamera.quaternion.copy(camera.quaternion)
+    if (local) perspectiveCamera.lookAt(controls.target)
+    else perspectiveCamera.quaternion.copy(camera.quaternion)
     perspectiveCamera.aspect = aspect
     perspectiveCamera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(halfHeight / viewDistance))
-    perspectiveCamera.near = camera.near + depthShift
-    perspectiveCamera.far = camera.far + depthShift
+    perspectiveCamera.near = local ? Math.max(0.14, viewDistance * 0.01) : camera.near + depthShift
+    perspectiveCamera.far = local ? camera.far : camera.far + depthShift
     perspectiveCamera.updateProjectionMatrix()
     perspectiveCamera.updateMatrixWorld()
   }
@@ -191,9 +214,9 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     schedule()
   }
 
-  function move(target: THREE.Vector3, zoom: number, animate = true, direction?: THREE.Vector3): void {
+  function move(target: THREE.Vector3, zoom: number, animate = true, direction?: THREE.Vector3, radius?: number): void {
     const offset = camera.position.clone().sub(controls.target)
-    const arrival = direction ? direction.clone().setLength(offset.length()) : offset
+    const arrival = (direction ?? offset).clone().setLength(radius ?? offset.length())
     const sceneZoom = THREE.MathUtils.clamp(zoom, controls.minZoom, controls.maxZoom)
     if (animate && !reducedMotion.matches) {
       flight = {
@@ -216,10 +239,14 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   function focus(place: Place, animate = true): void {
     const monument = view === 'orbit' ? monumentViews.get(place.id) : undefined
     const elevation = view === 'plan' ? 0 : monument?.elevation ?? Math.max(2, place.height * 0.46)
-    const zoom = monument?.zoom ?? closeUpZoom.get(place.id) ?? (place.category === 'ground' ? 1.75 : 2.25)
+    const zoom = monument?.halfHeight ? Math.min(camera.top / monument.halfHeight, camera.right / monument.halfWidth)
+      : monument?.zoom ?? closeUpZoom.get(place.id) ?? (place.category === 'ground' ? 1.75 : 2.25)
     const direction = view === 'orbit' ? monument?.direction ?? exteriorViews.get(place.id) : undefined
     controls.maxZoom = Math.max(mapMaxZoom, zoom * 1.15)
-    move(atHeight(place.at, elevation), zoom, animate, direction)
+    const target = atHeight(place.at, elevation)
+    if (monument && place.id === 'pavilion') target.x += 0.8
+    if (monument && place.id === 'gym') target.x -= 12.1
+    move(target, zoom, animate, direction, monument?.radius ?? orbitDistance)
   }
 
   function setMode(next: ViewMode): void {
@@ -245,6 +272,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     const ordered = active ? [active, ...labelPlaces.filter((place) => place.id !== active?.id)] : labelPlaces
     const drawn: Array<{ x: number; y: number; w: number }> = []
     const compact = width < 610
+    const closeUp = view === 'orbit' && perspectiveCamera.position.distanceTo(controls.target) < 12
     const budget = camera.zoom > 1.25 ? 24 : compact ? 8 : 17
     const placements = compact
       ? [[0, 5], [-25, 27], [25, 27]]
@@ -254,11 +282,15 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
       if (!label) continue
       const focused = place.id === active?.id
       const anchor = labelAnchors.get(place.id)
-      if ((!layers.labels && !focused) || !anchor || (!focused && drawn.length >= budget)) {
+      if (((!layers.labels || closeUp) && !focused) || !anchor || (!focused && drawn.length >= budget)) {
         label.dataset.visible = 'false'
         continue
       }
       projected.copy(anchor).project(renderedCamera)
+      if (place.id === 'petrified-wood') {
+        projectedEdge.copy(markerEdge).project(renderedCamera)
+        projected.y = Math.max(projected.y, projectedEdge.y)
+      }
       const anchorX = (projected.x * 0.5 + 0.5) * width
       const anchorY = (0.5 - projected.y * 0.5) * height
       let w = labelSizes.get(label)
@@ -297,7 +329,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
 
   function render(time: number): void {
     frame = 0
-    window.clearTimeout(flagTimer)
+    window.clearTimeout(animationTimer)
     if (!width || !height || disposed) return
     if (flight) {
       const duration = 540
@@ -322,14 +354,15 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     controls.update()
     if (view === 'orbit') syncPerspectiveCamera()
     renderedCamera = view === 'orbit' ? perspectiveCamera : camera
-    if (view === 'orbit' && !reducedMotion.matches && !document.hidden) {
-      viewProjection.multiplyMatrices(renderedCamera.projectionMatrix, renderedCamera.matrixWorldInverse)
-      visibleArea.setFromProjectionMatrix(viewProjection)
-      if (visibleArea.intersectsObject(plazaFlag.cloth)) {
-        plazaFlag.wave(time)
-        if (!frame) flagTimer = window.setTimeout(schedule, 32)
-      }
-    }
+    const animate = view === 'orbit' && !reducedMotion.matches && !document.hidden
+    const density = renderer.domElement.height * camera.zoom / (2 * camera.top)
+    updateDetail(density)
+    viewProjection.multiplyMatrices(renderedCamera.projectionMatrix, renderedCamera.matrixWorldInverse)
+    visibleArea.setFromProjectionMatrix(viewProjection)
+    const waving = animate && visibleArea.intersectsObject(plazaFlag.cloth)
+    if (waving) plazaFlag.wave(time)
+    const rippling = lake.update(renderer, scene, renderedCamera, viewProjection, visibleArea, density, time, animate, !!frame)
+    if ((waving || rippling) && !frame) animationTimer = window.setTimeout(schedule, 32)
     renderer.render(scene, renderedCamera)
     renderLabels()
     right.setFromMatrixColumn(renderedCamera.matrixWorld, 0)
@@ -434,12 +467,14 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
         focus(place)
       } else if (controls.maxZoom > mapMaxZoom) {
         controls.maxZoom = mapMaxZoom
-        move(controls.target.clone(), camera.zoom, true, orbit)
+        move(controls.target.clone(), camera.zoom, true, orbit, orbitDistance)
       }
       schedule()
     },
     zoom(factor: number) {
-      move(controls.target.clone(), (flight?.toZoom ?? camera.zoom) * factor)
+      // A second tap during a flight must keep its destination and eye radius.
+      if (flight) flight.toZoom = THREE.MathUtils.clamp(flight.toZoom * factor, controls.minZoom, controls.maxZoom)
+      else move(controls.target.clone(), camera.zoom * factor)
     },
     home() {
       flight = undefined
@@ -454,7 +489,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     dispose() {
       disposed = true
       cancelAnimationFrame(frame)
-      window.clearTimeout(flagTimer)
+      window.clearTimeout(animationTimer)
       document.removeEventListener('visibilitychange', schedule)
       reducedMotion.removeEventListener('change', schedule)
       controls.dispose()
@@ -472,15 +507,20 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
           geometries.add(object.geometry)
           for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material)
         }
+        if (object instanceof THREE.InstancedMesh) object.dispose()
         if (object instanceof THREE.DirectionalLight) object.shadow.dispose()
       })
       geometries.forEach((geometry) => geometry.dispose())
       const textures = new Set<THREE.Texture>()
       materials.forEach((material) => {
-        if (material instanceof THREE.MeshStandardMaterial && material.map) textures.add(material.map)
+        if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial) {
+          if (material.map) textures.add(material.map)
+          if (material.aoMap) textures.add(material.aoMap)
+        }
         material.dispose()
       })
       textures.forEach((texture) => texture.dispose())
+      lake.dispose()
       renderer.dispose()
       canvas.remove()
     },
