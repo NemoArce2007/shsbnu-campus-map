@@ -350,7 +350,7 @@ export const places: Place[] = [
   {
     id: 'pavilion', name: '祖冲之亭', category: 'facility', tone: 'garden',
     area: '翠湖北侧', at: [756, 272], height: 5.2, priority: 20,
-    description: '中心花园北侧的小亭，紧邻翠湖。位置参考校方实景与 OSM。',
+    description: '翠湖北侧的圆亭。红褐色瓦檐下悬着黑底金字的「祖冲之亭」匾额，朱红圆柱之间设有弧形石凳。',
     sources: [{ title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }, { title: 'OSM 亭子轮廓', href: osmWay(1491379803) }],
   },
   {
