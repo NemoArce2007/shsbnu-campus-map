@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { courtEastFence, southeastFootprints, type Point } from '../data/campus'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { courtEastFence, golfGreen, southeastFootprints, tableTennisPosition, type Point } from '../data/campus'
 import { atHeight, distance, mix } from './geometry'
 import { details } from './detailGeometry'
 
@@ -50,7 +51,110 @@ function net(parent: THREE.Mesh, start: THREE.Vector3, end: THREE.Vector3, drop:
     new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })))
 }
 
+// Keep the grid legible up close. Mipmaps average the strands at campus scale
+// so the two sides of the enclosure don't turn into solid walls.
+function golfNet() {
+  const frame = details()
+  const panels: THREE.BufferGeometry[] = []
+  const base = 0.129
+  const height = 3.8
+  const steel = '#397268'
+  const post = (p: THREE.Vector3) => {
+    frame.rod(p, v(p.x, base + height + 0.06, p.z), 0.055, steel, 0.05, 8)
+    frame.rod(p, v(p.x, base + 0.2, p.z), 0.13, '#b9bfb6', 0.11, 8)
+    frame.rod(v(p.x, base + height - 0.06, p.z), v(p.x, base + height + 0.03, p.z), 0.064, enamel)
+  }
+  // Follow the same open chain as the turf, leaving the paved entrance clear.
+  post(atHeight(golfGreen[0], base))
+  for (let i = 1; i < golfGreen.length; i++) {
+    const a = atHeight(golfGreen[i - 1], base)
+    const b = atHeight(golfGreen[i], base)
+    const yaw = Math.atan2(a.z - b.z, b.x - a.x)
+    const bays = Math.ceil(a.distanceTo(b) / 4.25)
+    const span = a.distanceTo(b) / bays
+    for (let j = 0; j < bays; j++) {
+      const left = a.clone().lerp(b, j / bays)
+      const right = a.clone().lerp(b, (j + 1) / bays)
+      post(right)
+      frame.rod(left.clone().setY(base + 0.055), right.clone().setY(base + 0.055), 0.022, enamel)
+      const panel = new THREE.PlaneGeometry(span, height - 0.055, 8, 1)
+      panel.translate(span / 2, (height + 0.055) / 2, 0).rotateY(yaw).translate(left.x, base, left.z)
+      const { position, uv } = panel.attributes
+      // A slightly slack head rope shares its vertices with the top of the net.
+      let last = left.clone().setY(base + height)
+      for (let k = 0; k < position.count; k++) {
+        const u = uv.getX(k)
+        const t = uv.getY(k)
+        uv.setXY(k, u * Math.round(span / 0.115), t * 33)
+        if (t === 0) continue
+        position.setY(k, position.getY(k) - span * 0.025 * Math.sin(Math.PI * u))
+        const next = v(position.getX(k), position.getY(k), position.getZ(k))
+        if (u > 0) frame.rod(last, next, 0.022, enamel, 0.022, 4)
+        last = next
+      }
+      panels.push(panel)
+    }
+  }
+  // A repeating square of white thread. Keep RGB white even in the transparent
+  // texels so the grid stays white when downsampled.
+  const size = 32
+  const pixels = new Uint8Array(size * size * 4).fill(255)
+  for (let i = 0; i < size * size; i++) pixels[i * 4 + 3] = i % size < 3 || i < 3 * size ? 255 : 0
+  const map = new THREE.DataTexture(pixels, size, size)
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.magFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  const mesh = new THREE.Mesh(mergeGeometries(panels), new THREE.MeshLambertMaterial({
+    map, emissive: '#afb7b8', side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false,
+  }))
+  mesh.material.forceSinglePass = true
+  return [frame.mesh(), mesh]
+}
+
+function pingPongTable() {
+  const table = details()
+  const legs = '#25638a'
+  const rim = '#163953'
+  table.box(0, 0.732, 0, 2.74, 0.056, 1.525, '#2470ab')
+  table.box(0, 0.763, 0, 2.7, 0.006, 0.01, enamel)
+  table.box(0, 0.34, 0, 1.94, 0.07, 0.07, legs)
+  for (const s of [-1, 1]) {
+    table.box(s * 1.36, 0.763, 0, 0.02, 0.006, 1.525, enamel)
+    table.box(0, 0.763, s * 0.7525, 2.7, 0.006, 0.02, enamel)
+    table.box(0, 0.667, s * 0.71, 2.66, 0.074, 0.045, rim)
+    table.box(s * 0.96, 0.668, 0, 0.075, 0.072, 1.4, rim)
+    table.box(s * 0.96, 0.34, 0, 0.075, 0.07, 1.11, legs)
+    for (const side of [-1, 1]) {
+      const x = s * 0.96
+      table.rod(v(x, 0.025, side * 0.61), v(x, 0.665, side * 0.48), 0.059, legs, 0.059, 10)
+      table.box(x, 0.021, side * 0.61, 0.21, 0.042, 0.17, rim)
+    }
+    table.box(0, 0.788, s * 0.915, 0.038, 0.25, 0.04, rim)
+    table.box(0, 0.696, s * 0.81, 0.04, 0.044, 0.207, rim)
+  }
+  table.box(0, 0.905, 0, 0.019, 0.016, 1.83, enamel)
+  const mesh = table.mesh()
+  net(mesh, v(0, 0.9, -0.915), v(0, 0.9, 0.915), v(0, -0.14, 0), 0.022, '#13283b', 0.85)
+  return mesh
+}
+
 export function sportsEquipment(map: THREE.Group, mark: (mesh: THREE.Mesh, id: string) => void) {
+  for (const mesh of golfNet()) {
+    map.add(mesh)
+    mark(mesh, 'garden-golf')
+  }
+  // Two tables parallel to the north wall, between the two entrance aprons.
+  const table = pingPongTable()
+  const [nw, , , ne] = southeastFootprints.innovation
+  table.rotation.y = Math.atan2(nw[1] - ne[1], ne[0] - nw[0])
+  table.position.copy(atHeight(tableTennisPosition, 0.085))
+  for (const [index, mesh] of [table, table.clone()].entries()) {
+    mesh.translateX(index === 0 ? -3.24 : 3.24)
+    map.add(mesh)
+    mark(mesh, 'table-tennis')
+  }
   const hoop = basketballStand()
   const corner = fieldCorner()
   map.add(corner)

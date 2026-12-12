@@ -79,6 +79,8 @@ npm run dev
 | 操场东南角 | 运动会照片可见红色高低单杠和灰色栅栏。校友指出科创楼西南角与南侧围栏之间有一道分隔操场与校内通道的门。单杠数量、门扇样式和尺寸为估算。[校方第 76 届运动会](https://www.shsbnu.net/html/1/news/202110/n1612.html) · [跨栏比赛照片](https://www.shsbnu.net/upload_dir/cms/news/202110/20/6404ec636b82c31a96690c6c58217802.jpg) |
 | 艺术宫、科学楼 | 白色折角板面、绿色题字和玻璃连廊参考校方照片。艺术宫西侧通向二层的折返梯按校友平面图定位，材质和平台高度为估算。科学楼屋面依据卫星图分色，银白圆顶依据天文馆资料建模。[艺术宫外观](https://www.shsbnu.net/upload_dir/editor/201304/20130424152957895.jpg) · [校方天文馆](https://www.shsbnu.net/html/1/news/202005/n3067.html) |
 | 科创楼 | 绿色长屋面与银灰短跨可从卫星图中辨认。活动照片主要提供室内与用途证据，侧立面采用简化建模。[北师大科创中心报道](https://news.bnu.edu.cn/zx/xzdt/baa7cbdd09334756bce33b7abf30b473.htm) |
+| 室外乒乓球台 | 校友回忆球台在科创楼北侧两门之间。实测图可核对楼前铺装，无法辨清球台总数，暂沿楼布置两张。尺寸参考[国际乒联规则第 2 章](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=39)，颜色和摆向为示意。 |
+| 高尔夫练习区 | [校方体育场馆介绍](https://www.shsbnu.net/html/1/news/202006/n3081.html)提及室外练习场地。白色围网按校友指认沿花园东南侧场地边界布置，网高、立柱间距和临艺术宫的开口为估算。[校友实测图](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) |
 | 学校大门 | 从新街口外大街看，深色磨光石柱夹着栏门，南侧是带金色题字的校名墙。[北师大校工会校门照片](https://gh.bnu.edu.cn/xw/4cb493f187d74409bc2a26686545271c.html) · [720 云校门外景](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100849) |
 | 祖冲之亭与半身像 | 从博学楼看向亭口，半身像在左侧。匾额、圆瓦檐、两级踏步、红色弧形靠背和深色雕像底座参考校友提供的「二附真理」照片。不同照片中的座椅有差异，模型采用与半身像同框的样式。雕像细节、间距和朝向角度为估算，未补写楹联小字。[校方校园十景](https://www.shsbnu.net/html/1/news/202006/n3073.html) · [校友实测图](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) |
 | 中心花园、翠湖桥 | 西侧缓坡和嵌入草地的分段石板参考「学子履印」照片。坡高没有实测数据。翠湖与西侧水系分别保留水面轮廓，近景模拟卵石岸、风纹和倒影。桥栏、红色铺面和园灯参考实景，桥位结合 OSM 水面估算。[720 云中心花园](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100852) |
