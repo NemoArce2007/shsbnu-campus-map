@@ -42,15 +42,16 @@ const exteriorViews = new Map(Object.entries({
   hall: new THREE.Vector3(0.82, 0.92, -1),
   bridge: new THREE.Vector3(-1, 0.95, 0.48),
 }))
-const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7]])
+const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7], ['petrified-wood', 9]])
 const monumentViews = new Map(Object.entries({
-  pavilion: { direction: new THREE.Vector3(0.21, 0.34, -1), elevation: 2.17, zoom: 32 },
+  pavilion: { direction: new THREE.Vector3(0.21, 0.34, -1), elevation: 2.17, halfHeight: 4.08, halfWidth: 4.87 },
   gym: { direction: new THREE.Vector3(-1, 0.68, 0.2), elevation: 5.25, zoom: 6.05 },
   garden: { direction: new THREE.Vector3(0.21, 0.88, 1), elevation: 1.2, zoom: 4.8 },
   pond: { direction: new THREE.Vector3(-0.43, 0.67, 1), elevation: 0.81, zoom: 15.7 },
   basketball: { direction: new THREE.Vector3(0.17, 3.65, 1), elevation: 1.1, zoom: 3.65 },
   // Look over 博学楼 from the north so the inscription is visible at the normal orbit radius.
   'motto-stone': { direction: new THREE.Vector3(-0.28, 2.72, -1), elevation: 0.95, zoom: 18 },
+  'petrified-wood': { direction: new THREE.Vector3(0.19, 0.74, 1), elevation: 0.91, halfHeight: 2.46, halfWidth: 2.72 },
   'three-sails': { direction: new THREE.Vector3(-0.55, 0.99, 1), elevation: 1.91, zoom: 8.8 },
 }))
 const [west, north] = toWorld([mapBounds.west, mapBounds.north])
@@ -234,7 +235,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     const monument = view === 'orbit' ? monumentViews.get(place.id) : undefined
     const elevation = view === 'plan' ? 0 : monument?.elevation ?? Math.max(2, place.height * 0.46)
     const entrance = view === 'orbit' && place.id === 'pavilion'
-    const zoom = entrance ? Math.min(camera.top / 4.08, camera.right / 4.87)
+    const zoom = monument?.halfHeight ? Math.min(camera.top / monument.halfHeight, camera.right / monument.halfWidth)
       : monument?.zoom ?? closeUpZoom.get(place.id) ?? (place.category === 'ground' ? 1.75 : 2.25)
     const direction = view === 'orbit' ? monument?.direction ?? exteriorViews.get(place.id) : undefined
     controls.maxZoom = Math.max(mapMaxZoom, zoom * 1.15)

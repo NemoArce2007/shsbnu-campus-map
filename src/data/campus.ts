@@ -41,11 +41,13 @@ export function footprint(id: number): Point[] {
 
 export const mapBounds = { west: -110, east: 1045, north: -47, south: 818 }
 
+// Share the two fence runs bounding the rubber surface south of the track.
+export const courtEastFence: Point[] = [[444, 641], [450, 772], [382, 776], [378, 696], [369, 697], [364, 789]]
+export const courtWestFence: Point[] = [[95, 668], [108, 640]]
 // Approximate physical fence beside the perimeter buildings. Both ends meet the modeled gate.
 export const campusFence: Point[] = [
-  [57, 131], [50, 41], [946, -4], [976, 613], [444, 641],
-  [450, 772], [382, 776], [378, 696], [369, 697], [364, 789],
-  [144, 802], [101, 782], [95, 668], [108, 640], [90, 279], [101, 278],
+  [57, 131], [50, 41], [946, -4], [976, 613], ...courtEastFence,
+  [144, 802], [101, 782], ...courtWestFence, [90, 279], [101, 278],
 ]
 export const bridgeLandings: [Point, Point] = [[728, 315], [735, 342]]
 
@@ -103,7 +105,7 @@ export const westGardenWater: Point[] = [
 export const westGardenWaterIsland: Point[] = [[630, 342], [642, 342], [646, 348], [646, 355], [643, 357], [632, 357]]
 export const mottoStonePosition: Point = [677, 288]
 // Approximate area identified by alumni. The tree canopy obscures the bases in the survey.
-export const petrifiedWoodPosition: Point = [591, 282]
+export const petrifiedWoodPosition: Point = [591, 287]
 export const sailsPosition: Point = [703, 362]
 
 // Open runs leave a break where the footstones meet the main paved walk.
@@ -250,8 +252,8 @@ export const places: Place[] = [
   {
     id: 'garden', name: '中心花园', category: 'ground', tone: 'garden',
     area: '博学楼南侧', at: [679, 404], height: 1.8, priority: 7,
-    aliases: ['小花园', '学子履印', '伯仲硅木', '硅化木'],
-    description: '博学楼、科学楼和体育馆之间的绿地。北侧有校训石、祖冲之亭和翠湖，西侧有独立水景，石板小径沿着草坡起伏。「伯仲硅木」按校友回忆放在石板路北侧，位置为估算。三色帆雕塑在园内步道旁，长亭在西南侧，高尔夫练习区在东南侧。',
+    aliases: ['小花园', '学子履印'],
+    description: '博学楼、科学楼和体育馆之间的绿地。北侧有校训石、祖冲之亭和翠湖，西侧有独立水景，石板小径沿着草坡起伏。伯仲硅木和三色帆分布在步道旁，长亭在西南侧，高尔夫练习区在东南侧。',
     panorama: 50100852,
     sources: [campusScenery, campusSurvey, { title: 'OSM 绿地轮廓', href: osmWay(1488785339) }],
   },
@@ -285,7 +287,7 @@ export const places: Place[] = [
   {
     id: 'volleyball', name: '排球场', category: 'ground', tone: 'sport',
     area: '操场南侧', at: [305, 669], height: 1.1, priority: 14,
-    description: '操场南端、教工宿舍北侧的室外排球场。场地轮廓来自 OSM。',
+    description: '操场南端、教工宿舍北侧的蓝色排球场。周围的棕红色地面与跑道外围相连。场地轮廓来自 OSM。',
     sources: [{ title: 'OSM 场地轮廓', href: osmWay(665145430) }, { title: '720 云操场外景', href: campusPanorama }],
   },
   {
@@ -364,6 +366,13 @@ export const places: Place[] = [
     aliases: ['校训', '笃志博学质朴方正'],
     description: '位于中心花园北侧、祖冲之亭西边，刻字面朝向博学楼。四列绿色竖字自右向左读作「笃志、博学、质朴、方正」。',
     sources: [campusScenery, { title: '720 云博学楼门口实景', href: panoramaUrl(50100813) }],
+  },
+  {
+    id: 'petrified-wood', name: '伯仲硅木', category: 'facility', tone: 'garden',
+    area: '中心花园西北角', at: petrifiedWoodPosition, height: 2.1, priority: 16,
+    aliases: ['硅化木', '硅木', '木化石'],
+    description: '沿石板路向西走，路北侧的灌木前有两截一高一低的硅化木，前方立着一块斜面说明石。造型参考校方照片，位置按校友回忆估算。',
+    sources: [campusScenery],
   },
   {
     id: 'three-sails', name: '三色帆', category: 'facility', tone: 'garden',

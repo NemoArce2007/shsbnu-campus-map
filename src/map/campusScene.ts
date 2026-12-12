@@ -11,7 +11,7 @@ import { sportsEquipment } from './sportsEquipment'
 import { seeded } from './buildingMaterials'
 import { addCampusBuildings } from './campusBuildings'
 import {
-  bridgeLandings, campusFence, cuihuWater, distanceToWorld, footprint, gardenFootprint, gardenJunction, gardenPaths,
+  bridgeLandings, campusFence, courtEastFence, courtWestFence, cuihuWater, distanceToWorld, footprint, gardenFootprint, gardenJunction, gardenPaths,
   gardenStepPaths, golfGreen, longPavilionRing, mapBounds, mottoStonePosition, petrifiedWoodPosition, sailsPosition, southCourt,
   southeastFootprints, ways, westGardenWater, westGardenWaterIsland, type Point,
 } from '../data/campus'
@@ -202,7 +202,18 @@ export function createCampusScene() {
     }
     return [...points, points[0]]
   }
-  sheet(turf, 0.114, 'trackEdge', 'track')
+  // A single apron extends past the end of the stands, under the bars and
+  // around the volleyball court. Keep the lanes and pitch on the OSM rectangle.
+  const gym = footprint(665145000)
+  const staff = footprint(680030074)
+  const dorm = footprint(297127786)
+  const trackApron: Point[] = [
+    turf[0], turf[1], mix(turf[1], turf[2], 0.72), mix(gym[0], gym[1], 0.865), gym[1],
+    southeastFootprints.innovation[0], southeastFootprints.innovation[1], ...courtEastFence,
+    staff[5], staff[6], staff[7], staff[0], staff[1], ...courtWestFence,
+    [107, 617], dorm[1], dorm[2], dorm[3], dorm[4], mix(turf[0], turf[3], 0.968),
+  ]
+  sheet(trackApron, 0.114, 'trackEdge', 'track')
   sheet(oval(0.465, 0.238, 0.766, 0.21), 0.126, 'track', 'track')
   stripe(oval(0.467, 0.238, 0.766, 0.211), 0.19, 0.165, 'trackLine')
   for (let lane = 0; lane <= 6; lane++) {
@@ -399,7 +410,7 @@ export function createCampusScene() {
   const wood = petrifiedWood()
   wood.position.copy(atHeight(petrifiedWoodPosition, 0.116))
   map.add(wood)
-  mark(wood, 'garden')
+  mark(wood, 'petrified-wood')
   landscape.shade.spot(petrifiedWoodPosition, 1.32)
 
   const random = seeded(2064)

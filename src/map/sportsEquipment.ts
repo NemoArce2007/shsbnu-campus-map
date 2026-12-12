@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Point } from '../data/campus'
+import { courtEastFence, southeastFootprints, type Point } from '../data/campus'
 import { atHeight, distance, mix } from './geometry'
 import { details } from './detailGeometry'
 
@@ -114,8 +114,8 @@ function fieldCorner() {
   const steel = '#a4b1b5'
   const frame = '#879699'
   const red = '#ba4040'
-  const start: Point = [438, 613]
-  const end: Point = [439.55, 641.18]
+  const start = southeastFootprints.innovation[1]
+  const end = courtEastFence[0]
   const span = distance(start, end)
   const yaw = Math.atan2(start[1] - end[1], end[0] - start[0])
   const place = (x: number, y: number, w: number, h: number, d: number, color: string) => {
