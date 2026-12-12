@@ -81,9 +81,12 @@ export const gardenFootprint: Point[] = [
   [735, 488], [729, 505], [698, 509], [584, 515], [575, 506],
 ]
 export const gardenJunction: Point = [729, 381]
+// The short closing edge opens onto the paved approach by the art gallery.
 export const golfGreen: Point[] = [
-  [742, 388], [811, 384], [817, 390], [822, 477], [739, 484], [734, 403],
+  [813, 464], [813.6, 477.7], [739, 484], [734, 403],
+  [742, 388], [811, 384], [817, 390], [821.2, 463.4],
 ]
+export const tableTennisPosition: Point = [613, 543]
 export const longPavilionRing: [Point, Point, Point, Point] = [
   [644.5, 457.4], [672.5, 436.4], [679.5, 445.6], [651.5, 466.6],
 ]
@@ -259,10 +262,17 @@ export const places: Place[] = [
   },
   {
     id: 'garden-golf', name: '高尔夫练习区', category: 'ground', tone: 'sport',
-    area: '中心花园东南侧 · 艺术宫西侧', at: [778, 436], height: 1.2, priority: 16,
+    area: '中心花园东南侧 · 艺术宫西侧', at: [778, 436], height: 4.6, priority: 16,
     aliases: ['高尔夫球场', '室外高尔夫', '果岭'],
-    description: '位于翠湖南侧、艺术宫西侧。场地按校友平面图与室外实测图近似绘制，西、北两侧邻接中心花园步道。',
+    description: '白色围网沿练习区边缘竖起，将场地与中心花园步道隔开。场地轮廓参考校友平面图与室外实测图，网高和开口位置为估算。',
     sources: [{ title: '校方体育场馆介绍', href: school + 'html/1/news/202006/n3081.html' }, campusSurvey],
+  },
+  {
+    id: 'table-tennis', name: '室外乒乓球台', category: 'facility', tone: 'sport',
+    area: '科创楼北侧 · 中心花园南侧', at: tableTennisPosition, height: 3.4, priority: 20,
+    aliases: ['乒乓球桌', '乒乓球案', '室外乒乓球', '乒乓球区'],
+    description: '从中心花园望向科创楼，球台在北侧两处入口之间。根据校友回忆，地图暂以两张球台示意，实际数量和摆向待核对。',
+    sources: [campusSurvey],
   },
   {
     id: 'square', name: '方正广场', category: 'ground', tone: 'garden',

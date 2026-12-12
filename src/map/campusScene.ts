@@ -291,7 +291,7 @@ export function createCampusScene() {
   sheet(inset(gardenFootprint, 0.945), 0.118, 'parkDark', 'garden')
   sheet(golfGreen, 0.129, 'golfFringe', 'garden-golf')
   sheet(inset(golfGreen, 0.94), 0.132, 'golfTurf', 'garden-golf')
-  sheet([[813, 464], [827, 463], [829, 489], [814, 490]], 0.136, 'gardenPaving')
+  sheet([golfGreen[0], [827, 463], [829, 489], [814, 490]], 0.136, 'gardenPaving')
   highlight('garden-golf', golfGreen, 0.145)
 
   for (const { points, width } of gardenPaths) stripe(points, width, 0.137, 'gardenPaving')

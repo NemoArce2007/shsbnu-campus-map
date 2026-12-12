@@ -42,11 +42,16 @@ const exteriorViews = new Map(Object.entries({
   hall: new THREE.Vector3(0.82, 0.92, -1),
   bridge: new THREE.Vector3(-1, 0.95, 0.48),
 }))
-const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7], ['petrified-wood', 9]])
+const closeUpZoom = new Map([
+  ['gate', 3.8], ['bridge', 4.7], ['petrified-wood', 9], ['table-tennis', 9], ['garden-golf', 5.8],
+])
 const monumentViews = new Map(Object.entries({
   pavilion: { direction: new THREE.Vector3(0.21, 0.34, -1), elevation: 2.17, halfHeight: 4.08, halfWidth: 4.87, radius: 6.96 },
   gym: { direction: new THREE.Vector3(-1, 0.68, 0.2), elevation: 5.25, zoom: 6.05 },
   garden: { direction: new THREE.Vector3(0.21, 0.88, 1), elevation: 1.2, zoom: 4.8 },
+  'garden-golf': { direction: new THREE.Vector3(-0.62, 1.12, -1), elevation: 1.75, halfHeight: 14.6, halfWidth: 17.5 },
+  // Keep the viewpoint between the garden trees and the tables.
+  'table-tennis': { direction: new THREE.Vector3(0.24, 0.63, -1), elevation: 0.68, halfHeight: 3.85, halfWidth: 5.95, radius: 9.6 },
   pond: { direction: new THREE.Vector3(-0.43, 0.67, 1), elevation: 0.81, zoom: 15.7 },
   basketball: { direction: new THREE.Vector3(0.17, 3.65, 1), elevation: 1.1, zoom: 3.65 },
   // Look over 博学楼 from the north so the inscription is visible at the normal orbit radius.
@@ -286,7 +291,10 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
         label.dataset.visible = 'false'
         continue
       }
-      projected.copy(anchor).project(renderedCamera)
+      projected.copy(anchor)
+      // Clear the long edges of both tables when viewed straight down.
+      if (view === 'plan' && place.id === 'table-tennis') projected.z -= 1.15
+      projected.project(renderedCamera)
       if (place.id === 'petrified-wood') {
         projectedEdge.copy(markerEdge).project(renderedCamera)
         projected.y = Math.max(projected.y, projectedEdge.y)
