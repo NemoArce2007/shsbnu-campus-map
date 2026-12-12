@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { campusFence, footprint, longPavilionRing, observatoryPosition, southeastFootprints, type Point } from '../data/campus'
+import { campusFence, distanceToWorld, footprint, longPavilionRing, observatoryPosition, southeastFootprints, type Point } from '../data/campus'
 import { atHeight, distance, inset, mix, openRing, ribbon, surface } from './geometry'
 import { createBuildings, wallFaces } from './buildingDetails'
 import { details } from './detailGeometry'
@@ -274,15 +274,17 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   group.add(surface([[846, 332], [864, 319], [885, 335], [874, 348]], 13.617, finish('foliageRoof')))
   group.add(surface([[880, 356], [895, 344], [908, 357], [895, 369]], 13.618, finish('foliageRoof')))
 
-  // From the track, the gym shows tall blue panes set in brick above a stone base. Its roof stands apart.
+  // The west side faces the track. Only the garden side has a full row of tall windows.
   const gymRing = openRing(footprint(665145000))
   const gym = block('gym', gymRing, 12.97, { wall: 'diningBrick', roof: 'silverRoof' })
   for (const wall of gym) {
     strip(wall, 0.81, 1.46, 'granite')
-    strip(wall, 8.35, 0.23, 'ivory', 0, 1, 0.17)
+    if (wall !== gym[0]) strip(wall, 8.35, 0.23, 'ivory', 0, 1, 0.17)
     strip(wall, 12.79, 0.28, 'flashing', 0, 1, 0.4)
   }
-  for (const side of [gym[0], gym[2]]) {
+  addGymStage(model, gym[0])
+  {
+    const side = gym[2]
     windows(side, { interval: 5.41, levels: [6.54], width: 1.92, height: 7.7, style: { frame: 'anodized', glass: 'glassBlue', panes: 2 } })
     const count = Math.round(side.length * 0.92 / 5.41)
     for (let j = 0; j < count; j++) {
@@ -397,6 +399,65 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
 }
 
 type Model = ReturnType<typeof createBuildings>
+
+// School sports photograph and field panorama: paired end lights, eight
+// square windows above a sheltered dais, and a shallow lunette behind it.
+function addGymStage(model: Model, wall: ReturnType<typeof wallFaces>[number]) {
+  const { onWall, strip, windowAt, roofStep } = model
+  const point = (u: number, depth: number): Point => {
+    const [x, z] = mix(wall.start, wall.end, u)
+    return [x + wall.outward.x * depth / distanceToWorld(1), z + wall.outward.z * depth / distanceToWorld(1)]
+  }
+  const front = [point(0.135, 3.26), point(0.865, 3.26), point(0.865, -0.03), point(0.135, -0.03)]
+  roofStep(front, 9.61, 3.97, 'grayRoof', 'diningBrick', 'gym')
+  const faces = wallFaces(front)
+  for (const side of [faces[0], faces[1], faces[3]]) {
+    strip(side, 9.56, 0.2, 'gardenConcrete', 0, 1, 0.28)
+    strip(side, 9.31, 0.085, 'gardenConcrete')
+    strip(side, 7.16, 0.16, 'gardenConcrete')
+    strip(side, 4.91, 0.13, 'gardenConcrete')
+  }
+  for (let i = 0; i < 8; i++) {
+    const u = (i + 0.5) / 8
+    windowAt(faces[0], u, 7.35, 1.82, 1.72, { frame: 'brickRed', glass: 'glassDark', panes: 3 })
+    for (const y of [7.09, 7.63]) onWall(faces[0], u, y, 1.86, 0.065, 0.06, 'darkFrame', 0.21, true)
+    for (const d of [-0.013, 0.013]) onWall(faces[0], u + d, 4.45, 0.13, 0.85, 0.085, 'gardenConcrete')
+  }
+  for (const u of [0.073, 0.927]) {
+    strip(wall, 7.16, 0.16, 'gardenConcrete', u - 0.062, u + 0.062, 0.08, 0.035)
+    for (const du of [-0.029, 0.029]) {
+      windowAt(wall, u + du, 6.62, 0.93, 9.44, { frame: 'brickRed', glass: 'glassDark', panes: 1 })
+      for (let i = 0; i < 6; i++) onWall(wall, u + du, 3.16 + i * 1.35, 0.95, 0.062, 0.065, 'charcoal', 0.23, true)
+    }
+    onWall(wall, u, 10.92, 1.87, 1.86, 0.16, 'gardenConcrete')
+    onWall(wall, u, 10.92, 1.53, 1.52, 0.08, 'terracotta', 0.165)
+  }
+  // Short end returns support the projecting floor. The stepped stone
+  // apron fits between the recess and the edge of the running track.
+  for (const u of [0.15, 0.85]) {
+    roofStep([point(u - 0.015, 3.25), point(u + 0.015, 3.25), point(u + 0.015, 0), point(u - 0.015, 0)],
+      3.97, 0.078, 'granite', 'diningBrick', 'gym')
+  }
+  strip(wall, 2.38, 3.18, 'brickRed', 0.164, 0.836, 0.2, 0.13)
+  strip(wall, 3.94, 0.09, 'charcoal', 0.164, 0.836, 3.04, 1.66)
+  model.steps(wall, 0.5, wall.length * 0.67, 3.04, 5)
+  for (const u of [0.24, 0.33, 0.67, 0.76]) {
+    onWall(wall, u, 9.98, 1.24, 0.75, 0.63, 'metalDeck', 1.54)
+    onWall(wall, u, 9.98, 0.93, 0.48, 0.05, 'steelLouver', 1.88, true)
+  }
+  const arch = new THREE.Shape()
+  arch.moveTo(-7.45, 0)
+  arch.quadraticCurveTo(0, 3.65, 7.45, 0)
+  arch.closePath()
+  const glass = new THREE.Mesh(new THREE.ShapeGeometry(arch, 28), model.finish('glassDark'))
+  glass.rotation.y = Math.atan2(wall.outward.x, wall.outward.z)
+  glass.position.copy(atHeight(point(0.5, 0.07), 9.61))
+  model.add(glass, 'gym')
+  for (let i = -6; i <= 6; i++) {
+    const h = 1.82 * (1 - (i / 7) ** 2)
+    onWall(wall, 0.5 + i * 1.06 / wall.length, 9.61 + h / 2, 0.074, h, 0.07, 'charcoal', 0.12)
+  }
+}
 
 function addCampusFence(model: Model) {
   const panels: THREE.Vector3[] = []

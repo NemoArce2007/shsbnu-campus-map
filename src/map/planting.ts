@@ -69,13 +69,13 @@ function crown() {
   return { core: core.mesh(), leaves }
 }
 
-export function planting(map: THREE.Group, shade: (point: Point, radius: number) => void) {
+export function planting(map: THREE.Group, shade: (point: Point, radius: number) => void, rise: (p: Point) => number) {
   const foliage: { matrix: THREE.Matrix4; color: THREE.Color }[] = []
   const stems = details()
   const random = seeded(3724)
   const palette = ['#679046', '#84a356', '#507d44', '#95ab44']
   function lamp(p: Point) {
-    const at = (h: number) => atHeight(p, h)
+    const at = (h: number) => atHeight(p, h + rise(p))
     stems.rod(at(0.12), at(0.4), 0.13, '#877e6c', 0.095)
     stems.rod(at(0.37), at(2.56), 0.053, '#9c9687', 0.042)
     stems.rod(at(2.49), at(2.58), 0.1, '#8a8169', 0.18, 12)
@@ -93,7 +93,7 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
   }
   function bush(p: Point, y: number, r: number, height: number, tint: number) {
     const transform = new THREE.Object3D()
-    transform.position.copy(atHeight(p, y))
+    transform.position.copy(atHeight(p, y + rise(p)))
     transform.rotation.y = random() * Math.PI * 2
     transform.scale.set(r, height, r * (0.82 + random() * 0.22))
     transform.updateMatrix()
@@ -104,7 +104,7 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
   function tree(p: Point, scale: number, tint: number) {
     const height = (3.95 + random() * 1.14) * scale
     const radius = (1.95 + random() * 0.41) * scale
-    const at = (y: number) => atHeight(p, y)
+    const at = (y: number) => atHeight(p, y + rise(p))
     stems.rod(at(0.025), at(0.97), 0.173 * scale, '#e5dfcd', 0.137 * scale)
     stems.rod(at(0.97), at(height * 0.83), 0.137 * scale, '#6b513c', 0.086 * scale)
     for (let j = 0; j < 4; j++) {
@@ -132,4 +132,50 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
     map.add(stems.mesh())
   }
   return { tree, bush, lamp, planter, finish }
+}
+
+// Small clumps of arching leaves frame the statue and the waterline.
+// Build a single near-view mesh, with no transparent billboard sorting.
+export function gardenGrass(rise: (p: Point) => number) {
+  const random = seeded(17435)
+  const vertices: number[] = []
+  const colors: number[] = []
+  const indices: number[] = []
+  const root = new THREE.Color('#455d22')
+  const tip = new THREE.Color('#a5bd55')
+  const tint = new THREE.Color()
+  const blade = [[0.01, 0, -1], [0.01, 0, 1], [0.29, 0.76, -0.52], [0.29, 0.76, 0.52], [0.83, 0.91, 0]]
+  for (const [x, z, radius, count] of [
+    [771, 273, 3.4, 87], [767.5, 275, 2.1, 36], [748, 267, 2.4, 32],
+    [751, 297, 3.5, 32], [775, 300, 3.1, 41], [764, 349, 2.8, 37],
+    [685, 347, 4.8, 39], [610, 346, 3.9, 31], [638, 350, 4, 39],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const r = Math.sqrt(random()) * radius
+      const a = random() * Math.PI * 2
+      const p: Point = [x + r * Math.sin(a), z + r * Math.cos(a)]
+      const base = atHeight(p, 0.095 + rise(p))
+      for (let j = 0; j < 13; j++) {
+        const k = vertices.length / 3
+        const h = 0.13 + random() * 0.24
+        const w = 0.011 + random() * 0.015
+        const angle = a + j * 2.4
+        const dx = Math.sin(angle), dz = Math.cos(angle)
+        for (const [u, y, v] of blade) {
+          vertices.push(base.x + dx * u * h - dz * v * w, base.y + h * y, base.z + dz * u * h + dx * v * w)
+          tint.lerpColors(root, tip, y * (0.61 + random() * 0.39))
+          colors.push(tint.r, tint.g, tint.b)
+        }
+        indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4)
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true }))
+  mesh.receiveShadow = true
+  return mesh
 }

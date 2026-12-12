@@ -1,7 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { gardenWater, waterLevel } from './gardenWater'
+import { gardenTerrain } from './gardenTerrain'
+import { gardenRocks } from './gardenRocks'
 import { landscapeMaterials } from './surfaces'
-import { planting } from './planting'
+import { gardenGrass, planting } from './planting'
 import { addPavilion } from './pavilion'
 import { sportsEquipment } from './sportsEquipment'
 import { seeded } from './buildingMaterials'
@@ -28,9 +31,9 @@ const colors = {
   turf1: '#658c56', turf2: '#71995e', turfEdge: '#527848',
   court: '#336fad', courtKey: '#51a9bc', badminton: '#629885',
   park: '#94ae65', parkDark: '#88a65e', gardenPaving: '#d3cabb', golfFringe: '#6e9353', golfTurf: '#74ab55',
-  water: '#4f91a2', shore: '#aea58b', bank: '#bfb59c', runner: '#ad3d32',
+  shore: '#99917c', runner: '#ad3d32',
   bridgeStone: '#dbcebb', bridgeDeck: '#c3b09e',
-  footstep: '#d0cabe',
+  footstep: '#a0a3a1',
 }
 
 type Finish = keyof typeof colors
@@ -46,7 +49,8 @@ export function createCampusScene() {
   const materials = new Map<Finish, THREE.MeshStandardMaterial>()
   const boxes = new Map<Finish, BatchItem[]>()
   const landscape = landscapeMaterials()
-  const plants = planting(map, landscape.shade.spot)
+  const terrain = gardenTerrain()
+  const plants = planting(map, landscape.shade.spot, terrain.rise)
   const ground = new Map<Finish, THREE.BufferGeometry[]>()
   const schoolBlue = '#0055a0'
   const selectedMaterial = new THREE.LineBasicMaterial({ color: schoolBlue, transparent: true, opacity: 0.9 })
@@ -180,7 +184,7 @@ export function createCampusScene() {
   }
 
   for (const ring of [...unchangedBuildings.map(footprint), ...Object.values(southeastFootprints), longPavilionRing]) landscape.shade.ring(ring)
-  const updateDetail = addCampusBuildings(map, mark, highlight)
+  const buildingDetail = addCampusBuildings(map, mark, highlight)
 
   const equipment = sportsEquipment(map, mark)
   const turf = openRing(footprint(665145429))
@@ -280,12 +284,15 @@ export function createCampusScene() {
   for (const { points, width } of gardenPaths) stripe(points, width, 0.137, 'gardenPaving')
   sheet(circle(gardenJunction, 7, 8), 0.138, 'gardenPaving')
 
-  const stoneVariation = seeded(7482)
+  const slopes = new THREE.Mesh(terrain.geometry, finish('parkDark'))
+  slopes.receiveShadow = true
+  map.add(slopes)
+  const rocks = gardenRocks()
   function waterBoundary(points: Point[]): Point[] {
     const curve = new THREE.CatmullRomCurve3(openRing(points).map(([x, z]) => new THREE.Vector3(x, 0, z)), true)
     const count = Math.ceil(distanceToWorld(curve.getLength()) / 0.68)
     const edge = curve.getSpacedPoints(count).map(({ x, z }): Point => [x, z])
-    stripe(edge, 0.45, 0.145, 'shore')
+    stripe(edge, 0.39, 0.159, 'shore')
     landscape.shade.ring(edge)
     for (let i = 0; i < count; i++) {
       const a = edge[i]
@@ -293,23 +300,32 @@ export function createCampusScene() {
       const at = mix(a, b, 0.5)
       // The channel continues below the bridge, with no coping across its ramps.
       if (at[0] > 722 && at[0] < 741 && at[1] > 313 && at[1] < 345) continue
-      const yaw = Math.atan2(a[1] - b[1], b[0] - a[0])
-      cuboid(at, 0.163, distance(a, b) - 0.012, 0.16 + stoneVariation() * 0.055, 0.29, stoneVariation() < 0.28 ? 'shore' : 'bank', yaw)
+      rocks.bank(a, b)
     }
     return edge
   }
+  const lake = gardenWater(landscape.shade.mask)
   function addWater(ring: Point[], place: string, islands: Point[][] = []): void {
-    const water = surface(waterBoundary(ring), 0.151, finish('water'), islands.map(waterBoundary))
+    const water = surface(waterBoundary(ring), waterLevel, lake.material, islands.map(waterBoundary))
+    lake.pools.push(water)
     map.add(water)
     mark(water, place)
   }
   addWater(cuihuWater, 'pond')
   addWater(westGardenWater, 'garden', [westGardenWaterIsland])
 
-  const stepWidth = 1.14
+  const bank = rocks.mesh()
+  const grass = gardenGrass(terrain.rise)
+  map.add(bank, grass)
+  function updateDetail(pixelsPerMetre: number) {
+    buildingDetail(pixelsPerMetre)
+    bank.visible = pixelsPerMetre >= 7
+    grass.visible = pixelsPerMetre >= 22
+  }
+
+  const stepWidth = 0.85
   for (const path of gardenStepPaths) {
     const lengths = path.slice(1).map((end, i) => distance(path[i], end))
-    const total = lengths.reduce((sum, length) => sum + length, 0)
     let traveled = 0
     let nextStep = 0.35
     for (const [i, length] of lengths.entries()) {
@@ -317,9 +333,14 @@ export function createCampusScene() {
       const yaw = Math.atan2(start[1] - end[1], end[0] - start[0])
       while (nextStep < traveled + length) {
         const at = mix(start, end, (nextStep - traveled) / length)
-        const height = 0.13 + 0.08 * Math.sin(Math.PI * nextStep / total)
-        cuboid(at, 0.117 + height / 2, 0.61, height, stepWidth, 'footstep', yaw)
-        nextStep += 0.89
+        // Use the high edge of the grass, not a uniform stack of raised blocks.
+        const dx = Math.sin(yaw) * stepWidth * 0.5 / distanceToWorld(1)
+        const dz = Math.cos(yaw) * stepWidth * 0.5 / distanceToWorld(1)
+        const high = Math.max(terrain.rise(at), terrain.rise([at[0] + dx, at[1] + dz]), terrain.rise([at[0] - dx, at[1] - dz]))
+        const top = 0.16 + high
+        const bottom = Math.max(0.054, high - 0.26)
+        cuboid(at, (top + bottom) / 2, 0.42, top - bottom, stepWidth, 'footstep', yaw)
+        nextStep += 0.825
       }
       traveled += length
     }
@@ -377,7 +398,7 @@ export function createCampusScene() {
   const plantingObstacles = [
     ...unchangedBuildings.map(footprint), ...Object.values(southeastFootprints),
     entryPaving, turf, plaza, cuihuWater, westGardenWater, golfGreen, longPavilionRing, southCourt,
-    circle(mottoStonePosition, 8, 8), circle(sailsPosition, 11, 8),
+    circle(mottoStonePosition, 8, 8), circle(sailsPosition, 11, 8), circle([772, 269], 4, 8),
   ]
   const plantingPaths = [...gardenPaths, ...gardenStepPaths.map((points) => ({ points, width: stepWidth }))]
   const pathSegments = plantingPaths.flatMap(({ points, width }) =>
@@ -431,9 +452,13 @@ export function createCampusScene() {
 
   // Low clipped shrubs flank the open side of the pavilion.
   for (const point of [[717, 284], [741, 368], [720, 426], [634, 409]] as Point[]) plants.lamp(point)
-  for (const [x, z] of [[746, 275], [748, 279], [758, 282], [762, 280], [766, 278], [769, 274]]) {
+  for (const [x, z] of [[749, 262], [746, 266], [762, 261], [765, 265]]) {
     plants.bush([x, z], 0.57, 0.75, 0.62, 3)
   }
+  for (const [x, z] of [[743, 280], [747, 284], [755, 286], [763, 285], [770, 281]]) {
+    plants.bush([x, z], 1.08, 1.22, 1.39, 2)
+  }
+  landscape.shade.spot([772, 271], 0.95)
 
   for (const [x, z] of [
     [743, 302], [752, 297], [765, 295], [776, 299], [786, 315], [792, 327],
@@ -477,5 +502,5 @@ export function createCampusScene() {
   }
   plants.finish()
 
-  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, updateDetail }
+  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail }
 }

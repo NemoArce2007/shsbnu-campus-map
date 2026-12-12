@@ -96,18 +96,6 @@ export function landscapeMaterials() {
   const gardenTiles = stone.clone()
   gardenTiles.repeat.set(1 / 1.38, 1 / 1.38)
   gardenTiles.needsUpdate = true
-  const lake = canvasTexture((ctx, size) => {
-    ctx.fillStyle = '#438b8e'
-    ctx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 2300; i++) {
-      const x = random() * size
-      const y = random() * size
-      ctx.fillStyle = i % 2 ? '#0c474e2d' : '#b5e4d937'
-      ctx.beginPath()
-      ctx.ellipse(x, y, 2 + random() * 16, 0.4 + random() * 1.6, -0.25 + random() * 0.45, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }, [6, 5])
   const shade = groundShade()
   function apply(key: string, mat: THREE.MeshStandardMaterial) {
     if (['park', 'parkDark', 'golfFringe', 'golfTurf', 'turf1', 'turf2', 'turfEdge'].includes(key)) mat.map = lawn
@@ -115,11 +103,6 @@ export function landscapeMaterials() {
     if (key === 'gardenPaving') mat.map = gardenTiles
     if (['street', 'avenue', 'trackEdge', 'track', 'court', 'courtKey', 'badminton'].includes(key)) mat.map = grit
     if (key === 'plaza') mat.map = square
-    if (key === 'water') {
-      mat.color.set('#ffffff')
-      mat.roughness = 0.31
-      mat.map = lake
-    }
     if (mat.map) mat.aoMap = shade.mask
   }
   return { apply, shade }

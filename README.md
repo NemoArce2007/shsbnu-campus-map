@@ -74,11 +74,12 @@ npm run dev
 | 质朴楼 | 核对临羽毛球场的砖红墙、灰石基座、独立窗和箱形入口雨棚。[720 云羽毛球场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=51018671) |
 | 教工宿舍 | 按操场侧全景表现橘红墙、浅灰窗带与五排窗，按卫星影像建模两翼灰色坡顶。[720 云操场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817) |
 | 博学楼、学术报告厅与笃志会堂 | 博学楼南侧入口临中心花园，西侧入口临方正广场，西门的灰色金属雨棚、玻璃门和台阶参考实景。报告厅按校友确认留出与博学楼之间的室外间距，北侧与质朴楼大致齐平。[720 云博学楼入口](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100813) · [720 云方正广场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100821) |
-| 体育馆 | 操场侧砖墙、灰石基座、窄高竖窗见于全景，浅拱白顶与屋面走向按卫星影像建模。[720 云操场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817) · [校方体育场馆介绍](https://www.shsbnu.net/html/1/news/202006/n3081.html) |
+| 体育馆 | 操场侧有带台阶的主席台。外挑的红砖楼体上有八扇方窗，两端为成对竖窗，后墙上部有浅拱窗。主席台进深、台阶级数和屋顶设备尺寸为估算。[校方场地照片](https://www.shsbnu.net/upload_dir/editor/202007/20200712115424990.jpg) · [720 云操场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817) · [校方体育场馆介绍](https://www.shsbnu.net/html/1/news/202006/n3081.html) |
 | 艺术宫、科学楼 | 白色折角板面、绿色题字和金属玻璃连体参考校方艺术宫照片。科学楼屋面依据卫星图分色，银白圆顶依据天文馆资料建模。[艺术宫外观](https://www.shsbnu.net/upload_dir/editor/201304/20130424152957895.jpg) · [校方天文馆](https://www.shsbnu.net/html/1/news/202005/n3067.html) |
 | 科创楼 | 绿色长屋面与银灰短跨可从卫星图中辨认。活动照片主要提供室内与用途证据，侧立面采用简化建模。[北师大科创中心报道](https://news.bnu.edu.cn/zx/xzdt/baa7cbdd09334756bce33b7abf30b473.htm) |
 | 学校大门 | 从新街口外大街看，深色磨光石柱夹着栏门，南侧是带金色题字的校名墙。[北师大校工会校门照片](https://gh.bnu.edu.cn/xw/4cb493f187d74409bc2a26686545271c.html) · [720 云校门外景](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100849) |
-| 祖冲之亭、翠湖桥 | 圆瓦檐、彩绘梁枋、匾额和弧形石凳参考校方照片。桥栏、红色铺面和园灯参考实景，桥位结合 OSM 水面估算。照片中看不全的楹联文字未补写。[校方校园十景](https://www.shsbnu.net/html/1/news/202006/n3073.html) · [720 云中心花园](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100852) |
+| 祖冲之亭与半身像 | 从博学楼看向亭口，半身像在左侧。匾额、圆瓦檐、两级踏步、红色弧形靠背和深色雕像底座参考校友提供的「二附真理」照片。不同照片中的座椅有差异，模型采用与半身像同框的样式。雕像细节、间距和朝向角度为估算，未补写楹联小字。[校方校园十景](https://www.shsbnu.net/html/1/news/202006/n3073.html) · [校友实测图](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) |
+| 中心花园、翠湖桥 | 西侧缓坡和嵌入草地的分段石板参考「学子履印」照片。坡高没有实测数据。翠湖与西侧水系分别保留水面轮廓，近景模拟卵石岸、风纹和倒影。桥栏、红色铺面和园灯参考实景，桥位结合 OSM 水面估算。[720 云中心花园](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100852) |
 | 篮球场、方正广场 | 两片球场的篮架沿东西方向相对，位置参考校友实测图。篮架、广场铺装和红色方砖参考实景，器材尺寸为估算。[校友实测图](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) · [720 云方正广场](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100821) |
 | 校训石、三色帆 | 校训石参考「训石铭心」实景，保留扁长石形、浅色石纹和绿色竖排刻字。三色帆参考「扬帆远航」实景，绘出三片弯曲金属格栅和横向支架，尺寸和背面细节由照片估算。[校方校园十景](https://www.shsbnu.net/html/1/news/202006/n3073.html) |
 

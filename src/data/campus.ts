@@ -117,6 +117,7 @@ export const gardenStepPaths: Point[][] = [
   [[788, 349], [796, 354], [804, 357], [811, 358]],
 ]
 export const gardenPaths: { points: Point[]; width: number }[] = [
+  { points: [[755, 253], [756, 263]], width: 1.88 },
   { points: [[722, 254], [724, 288], bridgeLandings[0]], width: 2.08 },
   { points: [bridgeLandings[1], [732, 361], gardenJunction, [727, 420], [730, 455], [732, 483], [731, 512]], width: 2.16 },
   { points: [gardenJunction, [775, 378], [813, 376], [831, 380]], width: 2.24 },
@@ -214,8 +215,8 @@ export const places: Place[] = [
   {
     id: 'gym', name: '体育馆', category: 'building', tone: 'sport',
     area: '操场与中心花园之间', at: [478, 426], height: 15.5, priority: 6,
-    aliases: ['篮球馆', '羽毛球馆', '创艺空间'],
-    description: '操场一侧可辨认出砖墙、灰石基座和高竖窗，顶部是浅白色浅拱屋面。',
+    aliases: ['篮球馆', '羽毛球馆', '创艺空间', '主席台'],
+    description: '体育馆西侧面向操场。主席台在外挑的红砖楼体下方，上方排着八扇方窗，两端是成对的高竖窗。',
     interior: ['篮球馆与地下羽毛球馆', '乒乓球馆与体操房', '看台'],
     panorama: 50100843,
     sources: [{ title: '校方体育场馆介绍', href: school + 'html/1/news/202006/n3081.html' }, { title: '720 云操场外景', href: campusPanorama }, { title: 'OSM 建筑轮廓', href: osmWay(665145000) }],
@@ -246,8 +247,8 @@ export const places: Place[] = [
   {
     id: 'garden', name: '中心花园', category: 'ground', tone: 'garden',
     area: '博学楼南侧', at: [679, 404], height: 1.8, priority: 7,
-    aliases: ['小花园'],
-    description: '博学楼、科学楼和体育馆之间的绿地。北侧有校训石、祖冲之亭和翠湖，西侧有独立水景和分段石阶。三色帆雕塑在园内步道旁，长亭在西南侧，高尔夫练习区在东南侧。',
+    aliases: ['小花园', '学子履印'],
+    description: '博学楼、科学楼和体育馆之间的绿地。北侧有校训石、祖冲之亭和翠湖，西侧有独立水景，石板小径沿着草坡起伏。三色帆雕塑在园内步道旁，长亭在西南侧，高尔夫练习区在东南侧。',
     panorama: 50100852,
     sources: [campusScenery, campusSurvey, { title: 'OSM 绿地轮廓', href: osmWay(1488785339) }],
   },
@@ -350,7 +351,8 @@ export const places: Place[] = [
   {
     id: 'pavilion', name: '祖冲之亭', category: 'facility', tone: 'garden',
     area: '翠湖北侧', at: [756, 272], height: 5.2, priority: 20,
-    description: '翠湖北侧的圆亭。红褐色瓦檐下悬着黑底金字的「祖冲之亭」匾额，朱红圆柱之间设有弧形石凳。',
+    aliases: ['祖冲之像', '祖冲之半身像'],
+    description: '翠湖北侧的圆亭，入口和黑底金字的匾额朝向博学楼。从博学楼看过去，祖冲之半身像在亭子左侧的草地上。',
     sources: [{ title: '校方校园十景', href: school + 'html/1/news/202006/n3073.html' }, { title: 'OSM 亭子轮廓', href: osmWay(1491379803) }],
   },
   {
