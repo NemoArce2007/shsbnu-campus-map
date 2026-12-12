@@ -105,7 +105,7 @@ export function createBuildings(
   function glassDoors(wall: Wall, u: number, width: number, sill: number, top: number): void {
     const height = top - sill
     windowAt(wall, u, sill + height / 2, width, height, {
-      panes: 4, frame: 'anodized', glass: 'glassDark', transom: true,
+      panes: width < 3 ? 2 : 4, frame: 'anodized', glass: 'glassDark', transom: true,
     }, 0.14)
     for (const side of [-1, 1]) {
       onWall(wall, u + side * (width / 2 + 0.12) / wall.length, (sill + top) / 2, 0.18, height + 0.15, 0.45, 'anodized', 0.17)

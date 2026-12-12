@@ -154,6 +154,8 @@ export function gardenGrass(rise: (p: Point) => number) {
       const r = Math.sqrt(random()) * radius
       const a = random() * Math.PI * 2
       const p: Point = [x + r * Math.sin(a), z + r * Math.cos(a)]
+      // Include the tips of the arching blades when clearing the plinth.
+      if (Math.abs(p[0] - 772) < 2.64 && Math.abs(p[1] - 271) < 2.32) continue
       const base = atHeight(p, 0.095 + rise(p))
       for (let j = 0; j < 13; j++) {
         const k = vertices.length / 3

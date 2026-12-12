@@ -3,13 +3,16 @@ import { campusFence, distanceToWorld, footprint, longPavilionRing, observatoryP
 import { atHeight, distance, inset, mix, openRing, ribbon, surface } from './geometry'
 import { createBuildings, wallFaces } from './buildingDetails'
 import { details } from './detailGeometry'
+import { exteriorDoors } from './entrances'
+import { exteriorStairs } from './exteriorStairs'
 
 type RegisterBuilding = (mesh: THREE.Object3D, id: string) => void
 type HighlightBuilding = (id: string, ring: Point[], height: number) => void
 
 export function addCampusBuildings(group: THREE.Group, register: RegisterBuilding, highlight: HighlightBuilding) {
   const model = createBuildings(group, register, highlight)
-  const { block, roofStep, strip, onWall, windowAt, windows, glassDoors, canopy, steps, parapet, finish } = model
+  const { block, roofStep, strip, onWall, windowAt, windows, canopy, steps, parapet, finish } = model
+  const doors = exteriorDoors(model)
 
   // The canteen's darker ribbon windows contrast with the glazed stair tower at the badminton court.
   const canteen = footprint(1474663061)
@@ -32,10 +35,11 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
     }
     for (const floor of [3.1, 6.03, 8.95, 11.46]) strip(wall, floor, 0.14, 'charcoal')
   }
-  const courtLobby: Point[] = [[328, 57], [346.5, 56], [350, 114.7], [335.4, 115.5]]
+  const courtLobby: Point[] = [[328, 57], [346.5, 56], [350, 117.1], [335.4, 118.05]]
   roofStep(courtLobby, 3.18, 0.08, 'silverRoof', 'ivory', 'canteen')
   for (const wall of wallFaces(courtLobby).slice(1, 3)) {
-    windows(wall, { interval: 2.06, levels: [1.52], width: 1.61, height: 2.48, style: { panes: 1, frame: 'darkFrame', glass: 'glassReflect', transom: true } })
+    const openings = wall.start === courtLobby[2] ? doors(wall, 'dining') : []
+    windows(wall, { openings, interval: 2.06, levels: [1.52], width: 1.61, height: 2.48, style: { panes: 1, frame: 'darkFrame', glass: 'glassReflect', transom: true } })
     strip(wall, 2.99, 0.45, 'ivory', 0, 1, 0.24)
   }
   roofStep([[68, 61], [111, 58], [115, 104], [71, 107]], 11.86, 10.86, 'grayRoof', 'ivory', 'canteen')
@@ -111,19 +115,16 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   const zhipuRing = footprint(665145004)
   const zhipu = block('zhipu', zhipuRing, 13.55, { wall: 'salmonBrick', roof: 'roofMembrane' })
   for (const [i, wall] of zhipu.entries()) {
-    const opening = i === 1 ? [{ u: 0.12, width: 3.1 }] : []
-    if (i === 1) {
-      strip(wall, 0.72, 1.29, 'granite', 0, 0.12 - 1.55 / wall.length)
-      strip(wall, 0.72, 1.29, 'granite', 0.12 + 1.55 / wall.length)
-    } else strip(wall, 0.72, 1.29, 'granite')
+    const plinth: [number, number] = [0.72, 1.29]
+    const opening = i === 1 ? doors(wall, 'zhipuSouth', plinth) : i === 3 ? doors(wall, 'zhipuNorth', plinth) : []
+    if (!opening.length) strip(wall, ...plinth, 'granite')
     strip(wall, 3.58, 0.13, 'ivory')
     const row = { interval: i % 2 === 0 ? 4.0 : 2.93, width: 1.55, height: 1.49, style: { glass: 'glassDark', frame: 'darkFrame', panes: 2 } } as const
     windows(wall, { ...row, levels: [1.95], openings: opening })
     windows(wall, { ...row, levels: [5.05, 8.20, 11.39] })
   }
-  glassDoors(zhipu[1], 0.12, 2.82, 0.56, 3.03)
-  canopy(zhipu[1], 0.12, 4.24, 2.55, 3.05, 'copper', 'copper', 0.8)
-  steps(zhipu[1], 0.12, 5.12, 2.45, 3)
+  canopy(zhipu[1], 0.35, 4.24, 2.55, 3.05, 'copper', 'copper', 0.8)
+  steps(zhipu[1], 0.35, 5.12, 2.45, 3)
   parapet(zhipu, 13.55, 'salmonBrick', 'charcoal')
   roofStep([[543, 53], [560, 52], [562, 68], [544, 70]], 14.05, 13.56, 'grayRoof', 'cement', 'zhipu')
 
@@ -175,27 +176,19 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   const westGap = (westCanopyWidth + 0.24) / (2 * westWall.length)
   const boxueFront = boxue[4]
   const entrance = 0.47
-  const frontGap = 3.04 / boxueFront.length
+  const entries = { 0: 'boxueNorth', 1: 'boxueNorthWing', 2: 'boxueEast', 4: 'boxueSouth', 5: 'boxueWest' } as const
   const stair = { u: 0.258, width: 3.56 }
-  for (const faceIndex of [0, 1, 2, 4, 5]) {
+  for (const faceIndex of [0, 1, 2, 4, 5] as const) {
     const wall = boxue[faceIndex]
-    if (wall === westWall) {
-      strip(wall, 0.72, 1.30, 'granite', 0, westEntrance - westGap)
-      strip(wall, 0.72, 1.30, 'granite', westEntrance + westGap, 1)
-    } else if (wall === boxueFront) {
-      strip(wall, 0.72, 1.30, 'granite', 0, entrance - frontGap)
-      strip(wall, 0.72, 1.30, 'granite', entrance + frontGap, 1)
-    } else {
-      strip(wall, 0.72, 1.30, 'granite')
-    }
+    const openings = doors(wall, entries[faceIndex], [0.72, 1.30])
     windows(wall, {
       interval: faceIndex === 5 ? 3.94 : 3.45, levels: [5.25, 8.36, 11.47, 14.58, 17.69, 19.88], width: 2.12, height: 1.73,
       style: { glass: 'glassReflect', frame: 'whiteFrame', panes: 2, transom: true, louvers: wall === boxueFront },
       openings: wall === boxueFront ? [stair] : [],
     })
-    const low = { interval: 4.08, levels: [2.37], width: 2.18, height: 1.81, style: { glass: 'glassDark', frame: 'darkFrame', panes: 2 } } satisfies Parameters<typeof windows>[1]
+    const low = { openings, interval: 4.08, levels: [2.37], width: 2.18, height: 1.81, style: { glass: 'glassDark', frame: 'darkFrame', panes: 2 } } satisfies Parameters<typeof windows>[1]
     if (faceIndex === 4) {
-      windows(wall, { ...low, start: 0.02, end: 0.94, style: { ...low.style, louvers: true, frame: 'anodized' }, openings: [stair, { u: entrance, width: 6.25 }] })
+      windows(wall, { ...low, start: 0.02, end: 0.94, style: { ...low.style, louvers: true, frame: 'anodized' }, openings: [stair, ...openings] })
     } else if (faceIndex === 0) {
       windows(wall, { ...low, start: 0.04, end: 0.46 })
       windows(wall, { ...low, start: 0.64, end: 0.96 })
@@ -211,7 +204,7 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   for (let floor = 0; floor < 7; floor++) {
     windowAt(boxueFront, stair.u, 1.89 + floor * 2.98, stair.width, 2.82, { glass: 'glassDark', frame: 'charcoal', panes: 3 }, 0.7)
   }
-  glassDoors(boxueFront, entrance, 5.56, 0.72, 3.56)
+  canopy(boxueFront, 0.575, 2.66, 1.34, 2.85, 'ivory', 'ivory', 0.19)
   canopy(boxueFront, entrance, 7.41, 3.03, 3.71, 'copper', 'darkFrame')
   onWall(boxueFront, entrance, 4.06, 7.51, 0.073, 3.18, 'flashing', 1.58)
   for (let i = -5; i <= 5; i++) onWall(boxueFront, entrance + i * 0.58 / boxueFront.length, 3.7, 0.05, 0.092, 2.79, 'graphite', 1.62)
@@ -221,7 +214,6 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   // The 方正广场 entrance has a flat metal canopy stayed back to the two posts.
   const westCanopyDepth = 3.20
   const canopyUnderside = 3.42
-  glassDoors(westWall, westEntrance, 5.24, 0.56, 3.26)
   onWall(westWall, westEntrance, 3.34, 5.68, 0.17, 0.33, 'graphite', 0.15)
   steps(westWall, westEntrance, 6.60, 2.12, 3)
   onWall(westWall, westEntrance, 0.104, 5.6, 0.023, 0.94, 'brickRed', 2.88)
@@ -251,14 +243,23 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   const lectureWalls = block('hall', lecture, 17.3, { wall: 'salmonBrick', roof: 'greenMembrane' })
   parapet(lectureWalls, 17.3, 'cement', 'flashing')
   for (const wall of lectureWalls) {
-    strip(wall, 0.73, 1.28, 'granite')
-    windows(wall, { interval: 5.12, levels: [3.65, 7.54, 11.43, 14.7], width: 1.84, height: 1.46, style: { glass: 'glassDark', frame: 'whiteFrame', panes: 2 } })
+    const plinth: [number, number] = [0.73, 1.28]
+    const openings = wall === lectureWalls[3] ? doors(wall, 'hallWest', plinth)
+      : wall === lectureWalls[2] ? doors(wall, 'hallSouth', plinth) : []
+    if (!openings.length) strip(wall, ...plinth, 'granite')
+    windows(wall, { openings, interval: 5.12, levels: [3.65], width: 1.84, height: 1.46, style: { glass: 'glassDark', frame: 'whiteFrame', panes: 2 } })
+    windows(wall, { interval: 5.12, levels: [7.54, 11.43, 14.7], width: 1.84, height: 1.46, style: { glass: 'glassDark', frame: 'whiteFrame', panes: 2 } })
   }
   const theaterWalls = block('auditorium', theater, 13.6, { wall: 'studyBrick', roof: 'gardenConcrete' })
   for (const faceIndex of [1, 2, 3, 4, 5]) {
     const wall = theaterWalls[faceIndex]
-    strip(wall, 0.74, 1.37, 'granite')
-    windows(wall, { interval: 4.23, levels: [3.03, 7.0, 10.87], width: 2.28, height: 1.8, style: { glass: 'glassBlue', panes: 3, frame: 'whiteFrame' } })
+    const plinth: [number, number] = [0.74, 1.37]
+    const openings = faceIndex === 1 ? doors(wall, 'auditoriumEast', plinth)
+      : faceIndex === 5 ? doors(wall, 'auditoriumWest', plinth) : []
+    if (!openings.length) strip(wall, ...plinth, 'granite')
+    const row = { interval: 4.23, width: 2.28, height: 1.8, style: { glass: 'glassBlue', panes: 3, frame: 'whiteFrame' } } as const
+    windows(wall, { ...row, openings, levels: [3.03] })
+    windows(wall, { ...row, levels: [7, 10.87] })
   }
   parapet(theaterWalls, 13.6, 'lightPanel', 'flashing')
   const terrace: Point = [887, 293]
@@ -278,17 +279,21 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   const gymRing = openRing(footprint(665145000))
   const gym = block('gym', gymRing, 12.97, { wall: 'diningBrick', roof: 'silverRoof' })
   for (const wall of gym) {
-    strip(wall, 0.81, 1.46, 'granite')
+    if (wall === gym[2]) doors(wall, 'gymEast', [0.81, 1.46])
+    else if (wall === gym[3]) doors(wall, 'gymNorth', [0.81, 1.46])
+    else strip(wall, 0.81, 1.46, 'granite')
     if (wall !== gym[0]) strip(wall, 8.35, 0.23, 'ivory', 0, 1, 0.17)
     strip(wall, 12.79, 0.28, 'flashing', 0, 1, 0.4)
   }
   addGymStage(model, gym[0])
   {
     const side = gym[2]
-    windows(side, { interval: 5.41, levels: [6.54], width: 1.92, height: 7.7, style: { frame: 'anodized', glass: 'glassBlue', panes: 2 } })
+    const stairBay = { u: 0.906, width: 7.4 }
+    windows(side, { openings: [stairBay], interval: 5.41, levels: [6.54], width: 1.92, height: 7.7, style: { frame: 'anodized', glass: 'glassBlue', panes: 2 } })
     const count = Math.round(side.length * 0.92 / 5.41)
     for (let j = 0; j < count; j++) {
       const u = 0.04 + (j + 0.5) / count * 0.92
+      if (Math.abs(u - stairBay.u) * side.length < stairBay.width / 2 + 1.09) continue
       for (let row = 1; row < 5; row++) onWall(side, u, 2.69 + row * 1.54, 1.93, 0.061, 0.08, 'anodized', 0.205)
       for (const dx of [-1.08, 1.08]) onWall(side, u + dx / side.length, 6.54, 0.13, 8.05, 0.36, 'brickRed', 0.12)
     }
@@ -297,18 +302,20 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
     windows(face, { interval: 3.65, levels: [10.92], width: 3.02, height: 2.06, style: { glass: 'glassBlue', frame: 'anodized', panes: 3 } })
     windows(face, { interval: 4.65, levels: [4.52], width: 1.75, height: 1.24, style: { glass: 'glassDark', frame: 'darkFrame', panes: 2 } })
   }
-  glassDoors(gym[3], 0.44, 5.38, 0.56, 3.63)
-  canopy(gym[3], 0.44, 6.45, 2.32, 3.83, 'metalDeck', 'anodized', 0.29)
+  canopy(gym[3], 0.44, 6.45, 2.32, 3.83, 'copper', 'brickRed', 0.29)
   steps(gym[3], 0.44, 7.31, 2.29, 3)
   addGymRoof(gymRing, model)
 
   const innovationRing = southeastFootprints.innovation
   const innovation = block('innovation', innovationRing, 13.8, { wall: 'diningBrick', roof: 'greenMembrane' })
   for (const wall of innovation) {
-    strip(wall, 0.67, 1.18, 'granite')
+    const openings = wall === innovation[3] ? doors(wall, 'innovation', [0.67, 1.18]) : []
+    if (!openings.length) strip(wall, 0.67, 1.18, 'granite')
     strip(wall, 5.90, 0.12, 'ivory')
     strip(wall, 9.53, 0.13, 'ivory')
-    windows(wall, { interval: 3.46, levels: [3.31, 7.62], width: 2.33, height: 1.24, style: { glass: 'glassDark', frame: 'darkFrame', panes: 2 } })
+    const row = { interval: 3.46, width: 2.33, height: 1.24, style: { glass: 'glassDark', frame: 'darkFrame', panes: 2 } } as const
+    windows(wall, { ...row, openings, levels: [3.31] })
+    windows(wall, { ...row, levels: [7.62] })
     windows(wall, { interval: 2.93, levels: [11.72], width: 2.62, height: 1.68, style: { glass: 'glassBlue', frame: 'anodized', panes: 2 } })
   }
   parapet(innovation, 13.8, 'cement', 'flashing')
@@ -328,15 +335,17 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   const science = block('science', southeastFootprints.science, 19.86, { wall: 'scienceBrick', roof: 'greenMembrane' })
   for (const faceIndex of [0, 1, 2, 5, 6, 8, 9]) {
     const wall = science[faceIndex]
-    strip(wall, 0.77, 1.42, 'granite')
+    const plinth: [number, number] = [0.77, 1.42]
+    const openings = faceIndex === 0 ? doors(wall, 'scienceNorth', plinth)
+      : faceIndex === 5 ? doors(wall, 'scienceEast', plinth) : []
+    if (!openings.length) strip(wall, ...plinth, 'granite')
     for (const y of [4.53, 7.38, 10.24, 13.10, 15.96, 18.83]) strip(wall, y, 0.13, 'flashing', 0, 1, 0.22)
     const row = { interval: 3.32, width: 2.52, height: 1.28, style: { glass: 'glassBlue', frame: 'whiteFrame', panes: 3 } } as const
-    windows(wall, { ...row, levels: [2.7], openings: faceIndex === 2 ? [{ u: 0.59, width: 6.1 }] : [] })
+    windows(wall, { ...row, levels: [2.7], openings })
     windows(wall, { ...row, levels: [5.91, 8.78, 11.64, 14.5, 17.37] })
   }
-  glassDoors(science[2], 0.59, 5.53, 0.56, 3.11)
-  canopy(science[2], 0.59, 6.07, 2.04, 3.23, 'metalDeck', 'anodized', 0.3)
-  steps(science[2], 0.59, 6.74, 1.97, 3)
+  canopy(science[0], 0.72, 6.07, 2.04, 3.23, 'metalDeck', 'anodized', 0.3)
+  steps(science[0], 0.72, 6.74, 1.97, 3)
   parapet(science, 19.86, 'cement', 'flashing')
   roofStep([[734, 534], [774, 533], [794, 517], [804, 570], [737, 577]], 20.63, 19.87, 'grayRoof', 'cement', 'science')
   roofStep([[814, 513], [883, 504], [886, 548], [820, 553]], 21.38, 19.87, 'silverRoof', 'lightPanel', 'science')
@@ -354,10 +363,16 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   roofStep(artGallery, 7.45, 0.08, 'metalDeck', 'lightPanel', 'art')
   for (const face of wallFaces(artGallery).filter((_, i) => i !== 1)) {
     windowAt(face, 0.52, 5.09, face.length * 0.84, 3.26, { glass: 'glassReflect', frame: 'anodized', panes: Math.round(face.length / 1.09) }, 0.12)
-    windows(face, { interval: 3.18, levels: [1.93], width: 2.48, height: 2.43, style: { glass: 'glassDark', frame: 'anodized', panes: 2 } })
+    const entry = face.start === artGallery[3]
+    const openings = entry ? doors(face, 'gallery') : []
+    windows(face, { openings, interval: 3.18, levels: [1.93], width: 2.48, height: 2.43, style: { glass: 'glassDark', frame: 'anodized', panes: 2 } })
     strip(face, 3.18, 0.44, 'ivory', 0, 1, 0.42, 0.17)
-    for (let u = 0.11; u < 0.97; u += 0.2) onWall(face, u, 4.02, 0.19, 7.94, 0.38, 'anodized', 0.33)
+    for (const u of entry ? [0.08, 0.16, 0.24, 0.80, 0.88, 0.96] : [0.11, 0.31, 0.51, 0.71, 0.91]) {
+      onWall(face, u, 4.02, 0.19, 7.94, 0.38, 'anodized', 0.33)
+    }
   }
+
+  exteriorStairs(model, gym[2], art[0])
 
   const [longSW, longNE, longEast, longWest] = longPavilionRing
   const alongRoof = Math.atan2(longSW[1] - longNE[1], longNE[0] - longSW[0])
@@ -408,20 +423,28 @@ function addGymStage(model: Model, wall: ReturnType<typeof wallFaces>[number]) {
     const [x, z] = mix(wall.start, wall.end, u)
     return [x + wall.outward.x * depth / distanceToWorld(1), z + wall.outward.z * depth / distanceToWorld(1)]
   }
-  const front = [point(0.135, 3.26), point(0.865, 3.26), point(0.865, -0.03), point(0.135, -0.03)]
-  roofStep(front, 9.61, 3.97, 'grayRoof', 'diningBrick', 'gym')
+  const depth = 3.48
+  const soffit = 4.46
+  const footprintAt = (from: number, to: number, out: number) =>
+    [point(from, out), point(to, out), point(to, -0.03), point(from, -0.03)]
+  const front = footprintAt(0.135, 0.865, depth)
+  roofStep(front, 9.61, soffit, 'grayRoof', 'diningBrick', 'gym')
   const faces = wallFaces(front)
   for (const side of [faces[0], faces[1], faces[3]]) {
     strip(side, 9.56, 0.2, 'gardenConcrete', 0, 1, 0.28)
     strip(side, 9.31, 0.085, 'gardenConcrete')
     strip(side, 7.16, 0.16, 'gardenConcrete')
-    strip(side, 4.91, 0.13, 'gardenConcrete')
+    strip(side, 5.49, 0.13, 'gardenConcrete')
   }
+  // The pale courses turn down in groups of three beneath the eight windows.
   for (let i = 0; i < 8; i++) {
     const u = (i + 0.5) / 8
-    windowAt(faces[0], u, 7.35, 1.82, 1.72, { frame: 'brickRed', glass: 'glassDark', panes: 3 })
-    for (const y of [7.09, 7.63]) onWall(faces[0], u, y, 1.86, 0.065, 0.06, 'darkFrame', 0.21, true)
-    for (const d of [-0.013, 0.013]) onWall(faces[0], u + d, 4.45, 0.13, 0.85, 0.085, 'gardenConcrete')
+    windowAt(faces[0], u, 7.42, 1.94, 1.93, { frame: 'gardenConcrete', glass: 'glassDark', panes: 1 })
+    for (let j = -4; j <= 4; j++) {
+      onWall(faces[0], u + j * 0.194 / faces[0].length, 7.42, 0.031, 1.93, 0.038, 'steelLouver', 0.22, true)
+    }
+    for (const y of [7.09, 7.91]) onWall(faces[0], u, y, 1.96, 0.05, 0.045, 'darkFrame', 0.219, true)
+    for (const d of [-0.017, 0, 0.017]) onWall(faces[0], u + d, 4.95, 0.15, 0.98, 0.085, 'gardenConcrete')
   }
   for (const u of [0.073, 0.927]) {
     strip(wall, 7.16, 0.16, 'gardenConcrete', u - 0.062, u + 0.062, 0.08, 0.035)
@@ -432,15 +455,54 @@ function addGymStage(model: Model, wall: ReturnType<typeof wallFaces>[number]) {
     onWall(wall, u, 10.92, 1.87, 1.86, 0.16, 'gardenConcrete')
     onWall(wall, u, 10.92, 1.53, 1.52, 0.08, 'terracotta', 0.165)
   }
-  // Short end returns support the projecting floor. The stepped stone
-  // apron fits between the recess and the edge of the running track.
-  for (const u of [0.15, 0.85]) {
-    roofStep([point(u - 0.015, 3.25), point(u + 0.015, 3.25), point(u + 0.015, 0), point(u - 0.015, 0)],
-      3.97, 0.078, 'granite', 'diningBrick', 'gym')
+  // 2019 full elevation and the 2021/23 award photos show continuous
+  // granite seating behind a narrower raised dais, not a full-width stair.
+  const left = 0.165, right = 1 - left
+  const dais = 0.352
+  for (const u of [0.135, right]) {
+    roofStep(footprintAt(u, u + 0.03, depth - 0.08), soffit, 0.078, 'granite', 'diningBrick', 'gym')
   }
-  strip(wall, 2.38, 3.18, 'brickRed', 0.164, 0.836, 0.2, 0.13)
-  strip(wall, 3.94, 0.09, 'charcoal', 0.164, 0.836, 3.04, 1.66)
-  model.steps(wall, 0.5, wall.length * 0.67, 3.04, 5)
+  const rise = 0.385
+  for (let i = 0; i < 5; i++) {
+    const top = 0.12 + (i + 1) * rise
+    const run = depth - 0.58 * i
+    const ranges = i < 2 ? [[left, dais - 0.02], [1 - dais + 0.02, right]] : [[left, right]]
+    for (const [from, to] of ranges) {
+      strip(wall, top - rise / 2, rise, 'granite', from, to, run, run / 2)
+      strip(wall, top - 0.032, 0.064, 'cement', from, to, 0.085, run)
+    }
+  }
+  const lip = depth + 0.24
+  const level = 1.02
+  roofStep(footprintAt(dais, 1 - dais, lip), level, 0.08, 'redGranite', 'redGranite', 'gym')
+  strip(wall, level, 0.045, 'copper', dais, 1 - dais, 2.05, lip - 1)
+  for (let i = 1; i < 20; i++) {
+    onWall(wall, dais + i / 20 * (1 - 2 * dais), 0.55, 0.015, 0.89, 0.01, 'cement', lip, true)
+  }
+  // Half-height access steps cut into the wider seating at each end of the dais.
+  for (const u of [dais - 0.01, 1 - dais + 0.01]) {
+    for (let i = 0; i < 4; i++) {
+      const span = 1.48 - i * 0.33
+      onWall(wall, u, 0.23 + i * 0.223, wall.length * 0.02, 0.224, span, 'granite', lip - span / 2)
+      onWall(wall, u, 0.333 + i * 0.223, wall.length * 0.02, 0.031, span, 'terracotta', lip - span / 2 + 0.02, true)
+    }
+  }
+  strip(wall, soffit - 0.045, 0.09, 'graphite', left, right, depth, depth / 2)
+  const bay = (right - left) / 8
+  for (let i = 0; i < 8; i++) {
+    const u = left + (i + 0.5) * bay
+    const end = i === 0 || i === 7
+    const y = end ? 3.15 : 3.58
+    const h = end ? 2.04 : 1.09
+    const w = bay * wall.length * 0.76
+    windowAt(wall, u, y, w, h, { frame: 'brickRed', glass: 'glassDark', panes: 3, transom: end })
+    for (let j = -7; j <= 7; j++) {
+      onWall(wall, u + j * w / (16 * wall.length), y, 0.029, h, 0.035, 'anodized', 0.25, true)
+    }
+    onWall(wall, u, y - h / 2 + 0.1, w, 0.046, 0.048, 'anodized', 0.25, true)
+    onWall(wall, u, soffit - 0.12, 0.27, 0.055, 1.31, 'whiteEnamel', 1.85, true)
+    if (i % 2) onWall(wall, u - bay / 2, soffit - 0.23, 0.43, 0.29, depth - 0.27, 'cement', depth / 2)
+  }
   for (const u of [0.24, 0.33, 0.67, 0.76]) {
     onWall(wall, u, 9.98, 1.24, 0.75, 0.63, 'metalDeck', 1.54)
     onWall(wall, u, 9.98, 0.93, 0.48, 0.05, 'steelLouver', 1.88, true)

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { cuihuWater, distanceToWorld, gardenPaths, longPavilionRing, mottoStonePosition, sailsPosition,
+import { cuihuWater, distanceToWorld, gardenPaths, longPavilionRing, mottoStonePosition, petrifiedWoodPosition, sailsPosition,
   toWorld, westGardenWater, type Point } from '../data/campus'
 
 const { clamp, smoothstep } = THREE.MathUtils
@@ -29,7 +29,7 @@ function hill(p: Point) {
     gap(p, longPavilionRing, true) - 0.47)
   for (const path of gardenPaths) clear = Math.min(clear, gap(p, path.points, false) - path.width / 2)
   if (clear <= 0.48) return 0
-  for (const [cx, cz] of [mottoStonePosition, sailsPosition]) {
+  for (const [cx, cz] of [mottoStonePosition, petrifiedWoodPosition, sailsPosition]) {
     clear = Math.min(clear, distanceToWorld(Math.hypot(x - cx, z - cz)) - 2.05)
   }
   const mound = (cx: number, cz: number, rx: number, rz: number) =>

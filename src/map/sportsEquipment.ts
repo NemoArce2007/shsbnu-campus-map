@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Point } from '../data/campus'
-import { atHeight, distance } from './geometry'
+import { atHeight, distance, mix } from './geometry'
 import { details } from './detailGeometry'
 
 const green = '#207354'
@@ -52,6 +52,9 @@ function net(parent: THREE.Mesh, start: THREE.Vector3, end: THREE.Vector3, drop:
 
 export function sportsEquipment(map: THREE.Group, mark: (mesh: THREE.Mesh, id: string) => void) {
   const hoop = basketballStand()
+  const corner = fieldCorner()
+  map.add(corner)
+  mark(corner, 'track')
   function place(mesh: THREE.Mesh, origin: Point, facing: Point, id: string) {
     mesh.position.copy(atHeight(origin, 0.154))
     mesh.rotation.y = Math.atan2(origin[1] - facing[1], facing[0] - origin[0])
@@ -102,4 +105,44 @@ export function sportsEquipment(map: THREE.Group, mark: (mesh: THREE.Mesh, id: s
     place(mesh, a, b, 'basketball')
   }
   return { goal, basket, divider, backstop }
+}
+
+// Local divider at the end of the straight, separate from the campus perimeter.
+// The sports-meet photos show red bars stepping up beside the grey grille.
+function fieldCorner() {
+  const parts = details()
+  const steel = '#a4b1b5'
+  const frame = '#879699'
+  const red = '#ba4040'
+  const start: Point = [438, 613]
+  const end: Point = [439.55, 641.18]
+  const span = distance(start, end)
+  const yaw = Math.atan2(start[1] - end[1], end[0] - start[0])
+  const place = (x: number, y: number, w: number, h: number, d: number, color: string) => {
+    const p = atHeight(mix(start, end, x / span), y)
+    parts.box(p.x, p.y, p.z, w, h, d, color, yaw)
+  }
+  const middle = span / 2
+  const post = 1.51
+  for (const x of [0, middle - post, middle + post, span]) place(x, 2.28, 0.12, 4.39, 0.14, frame)
+  for (const y of [2.55, 2.94, 4.43]) place(middle, y, span, 0.105, 0.15, steel)
+  for (let x = 0.14; x < span; x += 0.142) {
+    const above = Math.abs(x - middle) < post
+    place(x, above ? 3.48 : 2.28, 0.044, above ? 1.84 : 4.27, 0.046, steel)
+  }
+  for (const side of [-1, 1]) {
+    const center = middle + side * post / 2
+    for (const y of [0.24, 1.17, 2.4]) place(center, y, 1.45, 0.074, 0.087, frame)
+    for (const x of [-0.69, 0.69]) place(center + x, 1.31, 0.075, 2.22, 0.094, frame)
+    for (let i = -4; i <= 4; i++) place(center + i * 0.142, 1.31, 0.043, 2.16, 0.061, steel)
+  }
+
+  const foot = (i: number, h: number) => atHeight([426 + 0.35 * i, 580 + 7.15 * i], h)
+  for (const [i, h] of [1.8, 2.12, 2.4, 2.4].entries()) {
+    parts.rod(foot(i, 0.105), foot(i, h), 0.049, red, 0.046, 9)
+    parts.rod(foot(i, 0.105), foot(i, 0.21), 0.099, frame)
+    parts.rod(foot(i, h - 0.084), foot(i, h + 0.04), 0.069, '#d25544')
+    if (i < 3) parts.rod(foot(i, h), foot(i + 1, h), 0.029, red, 0.029, 8)
+  }
+  return parts.mesh()
 }

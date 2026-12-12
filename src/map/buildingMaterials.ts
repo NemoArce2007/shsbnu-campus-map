@@ -3,7 +3,7 @@ import * as THREE from 'three'
 const paint = {
   diningBrick: '#925b4d', studyBrick: '#b77d66', salmonBrick: '#a87264',
   staffBrick: '#b66d49', scienceBrick: '#bb886e',
-  granite: '#9c9c98', cement: '#afb2b0', ivory: '#e2e3df',
+  granite: '#9c9c98', redGranite: '#954e3e', cement: '#afb2b0', ivory: '#e2e3df',
   lightPanel: '#e0e3de', grayPanel: '#b5b7b6', graphite: '#615f61',
   charcoal: '#444e54', roofMembrane: '#7e837e', grayRoof: '#727b83', flashing: '#cdd3d2',
   foliageRoof: '#526d4c', greenMembrane: '#497e68', silverRoof: '#dce1df',
@@ -17,7 +17,7 @@ const paint = {
 export type BuildingFinish = keyof typeof paint
 
 const brick = new Set<BuildingFinish>(['diningBrick', 'studyBrick', 'salmonBrick', 'staffBrick', 'scienceBrick'])
-const mineral = new Set<BuildingFinish>(['granite', 'cement'])
+const mineral = new Set<BuildingFinish>(['granite', 'redGranite', 'cement'])
 const membrane = new Set<BuildingFinish>(['roofMembrane', 'grayRoof', 'greenMembrane', 'foliageRoof'])
 const panel = new Set<BuildingFinish>(['lightPanel', 'grayPanel'])
 export const glazing = new Set<BuildingFinish>(['glassBlue', 'glassDark', 'glassReflect'])
@@ -181,7 +181,7 @@ export function createBuildingMaterials() {
     material = new THREE.MeshStandardMaterial({
       color: map ? '#ffffff' : color,
       map: map ?? null,
-      roughness: glazing.has(key) ? 0.32 : key === 'flashing' || key === 'polishedStone' ? 0.53 : 0.87,
+      roughness: glazing.has(key) ? 0.32 : key === 'flashing' || key === 'polishedStone' || key === 'redGranite' ? 0.53 : 0.87,
       side: THREE.DoubleSide,
     })
     materials.set(key, material)

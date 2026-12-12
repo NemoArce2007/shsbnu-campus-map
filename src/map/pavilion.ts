@@ -2,44 +2,11 @@ import * as THREE from 'three'
 import { footprint } from '../data/campus'
 import { atHeight, centroid } from './geometry'
 import { details } from './detailGeometry'
+import { zuChongzhi } from './zuChongzhi'
 
 const turn = Math.PI * 2
 const bay = turn / 6
 const point = (a: number, r: number, y: number) => new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r)
-
-// The photo with the bronze bust shows a curved red bench with a high back.
-function addBust() {
-  const figure = details()
-  const dark = '#413b36'
-  const bronze = '#796756'
-  const patina = '#594f46'
-  const oval = (x: number, y: number, z: number, w: number, h: number, d: number, tint: string, angle = 0) => {
-    figure.part(new THREE.SphereGeometry(1, 14, 10).scale(w, h, d).rotateZ(angle).translate(x, y, z), tint)
-  }
-  figure.box(0, 0.16, 0, 0.71, 0.15, 0.54, '#474339')
-  figure.box(0, 0.65, 0, 0.6, 0.93, 0.45, '#494441')
-  figure.box(0, 1.12, 0, 0.63, 0.04, 0.47, '#534d45')
-  // Tapered shoulders, overlapping lapels and the scholar's knotted hair.
-  figure.part(new THREE.CylinderGeometry(0.19, 0.38, 0.22, 16).scale(1, 1, 0.59).translate(0, 1.25, 0), patina)
-  oval(0, 1.37, 0, 0.123, 0.15, 0.117, patina)
-  oval(0, 1.56, -0.04, 0.186, 0.205, 0.179, dark)
-  oval(0, 1.77, -0.096, 0.106, 0.072, 0.089, dark)
-  oval(0, 1.52, 0.038, 0.159, 0.192, 0.143, bronze)
-  oval(0, 1.505, 0.179, 0.031, 0.06, 0.033, bronze)
-  for (const side of [-1, 1]) {
-    const s = (x: number, y: number, z: number) => new THREE.Vector3(x * side, y, z)
-    figure.rod(s(0.2, 1.324, 0.053), s(-0.025, 1.15, 0.209), 0.034, bronze)
-    oval(side * 0.153, 1.493, 0, 0.035, 0.058, 0.03, bronze)
-    oval(side * 0.071, 1.532, 0.158, 0.038, 0.011, 0.011, dark)
-    oval(side * 0.073, 1.56, 0.156, 0.065, 0.015, 0.022, patina, -side * 0.16)
-    oval(side * 0.05, 1.439, 0.166, 0.061, 0.018, 0.029, dark, -side * 0.35)
-  }
-  for (let i = -3; i <= 3; i++) {
-    figure.rod(new THREE.Vector3(i * 0.013, 1.204 + Math.abs(i) * 0.032, 0.204),
-      new THREE.Vector3(i * 0.029, 1.415, 0.126), 0.009, i % 2 ? dark : patina, 0.035)
-  }
-  return figure.mesh()
-}
 
 export function addPavilion(map: THREE.Group, register: (object: THREE.Object3D, id: string) => void) {
   const frame = details()
@@ -119,10 +86,11 @@ export function addPavilion(map: THREE.Group, register: (object: THREE.Object3D,
   pavilion.position.copy(atHeight(centroid(footprint(1491379803)), 0))
   // Local +Z is the entrance. Looking south from 博学楼, east is on the left.
   pavilion.rotation.y = Math.PI + 0.053
-  const bust = addBust()
+  const { base: bust, bronze, panel } = zuChongzhi()
   bust.position.set(-3.68, 0, 0.02)
   pavilion.add(bust)
   register(bust, 'pavilion')
+  register(bronze, 'pavilion')
   map.add(pavilion)
   register(pavilion, 'pavilion')
 
@@ -146,4 +114,8 @@ export function addPavilion(map: THREE.Group, register: (object: THREE.Object3D,
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.39, 0.56), new THREE.MeshStandardMaterial({ map: mapTexture }))
   plaque.position.set(0, 3.01, 1.62)
   pavilion.add(plaque)
+  return (density: number) => {
+    bronze.visible = density >= 5
+    panel.visible = density >= 22
+  }
 }

@@ -5,13 +5,14 @@ import { gardenTerrain } from './gardenTerrain'
 import { gardenRocks } from './gardenRocks'
 import { landscapeMaterials } from './surfaces'
 import { gardenGrass, planting } from './planting'
+import { petrifiedWood } from './petrifiedWood'
 import { addPavilion } from './pavilion'
 import { sportsEquipment } from './sportsEquipment'
 import { seeded } from './buildingMaterials'
 import { addCampusBuildings } from './campusBuildings'
 import {
   bridgeLandings, campusFence, cuihuWater, distanceToWorld, footprint, gardenFootprint, gardenJunction, gardenPaths,
-  gardenStepPaths, golfGreen, longPavilionRing, mapBounds, mottoStonePosition, sailsPosition, southCourt,
+  gardenStepPaths, golfGreen, longPavilionRing, mapBounds, mottoStonePosition, petrifiedWoodPosition, sailsPosition, southCourt,
   southeastFootprints, ways, westGardenWater, westGardenWaterIsland, type Point,
 } from '../data/campus'
 import { atHeight, circle, clipPolygon, distance, inset, mix, openRing, outline, rectangle, ribbon, roadSurface, solid, surface } from './geometry'
@@ -279,6 +280,7 @@ export function createCampusScene() {
   sheet(inset(gardenFootprint, 0.945), 0.118, 'parkDark', 'garden')
   sheet(golfGreen, 0.129, 'golfFringe', 'garden-golf')
   sheet(inset(golfGreen, 0.94), 0.132, 'golfTurf', 'garden-golf')
+  sheet([[813, 464], [827, 463], [829, 489], [814, 490]], 0.136, 'gardenPaving')
   highlight('garden-golf', golfGreen, 0.145)
 
   for (const { points, width } of gardenPaths) stripe(points, width, 0.137, 'gardenPaving')
@@ -319,6 +321,7 @@ export function createCampusScene() {
   map.add(bank, grass)
   function updateDetail(pixelsPerMetre: number) {
     buildingDetail(pixelsPerMetre)
+    pavilionDetail(pixelsPerMetre)
     bank.visible = pixelsPerMetre >= 7
     grass.visible = pixelsPerMetre >= 22
   }
@@ -391,14 +394,22 @@ export function createCampusScene() {
     }
   }
 
-  addPavilion(map, mark)
+  const pavilionDetail = addPavilion(map, mark)
   addGardenMonuments(map, mark)
+  const wood = petrifiedWood()
+  wood.position.copy(atHeight(petrifiedWoodPosition, 0.116))
+  map.add(wood)
+  mark(wood, 'garden')
+  landscape.shade.spot(petrifiedWoodPosition, 1.32)
 
   const random = seeded(2064)
+  // Leave a clear approach from 林荫道 to the south door of the glazed lobby.
+  const diningApproach = rectangle(335, 117, 350, 133)
   const plantingObstacles = [
+    diningApproach,
     ...unchangedBuildings.map(footprint), ...Object.values(southeastFootprints),
     entryPaving, turf, plaza, cuihuWater, westGardenWater, golfGreen, longPavilionRing, southCourt,
-    circle(mottoStonePosition, 8, 8), circle(sailsPosition, 11, 8), circle([772, 269], 4, 8),
+    circle(petrifiedWoodPosition, 5, 8), circle(mottoStonePosition, 8, 8), circle(sailsPosition, 11, 8), circle([772, 269], 4, 8),
   ]
   const plantingPaths = [...gardenPaths, ...gardenStepPaths.map((points) => ({ points, width: stepWidth }))]
   const pathSegments = plantingPaths.flatMap(({ points, width }) =>
@@ -449,6 +460,9 @@ export function createCampusScene() {
   for (const [index, point] of ([[91, 643], [95, 603], [88, 545], [87, 491], [74, 433], [73, 389], [967, 143], [974, 170], [966, 205], [975, 367], [975, 413], [978, 455], [978, 493], [364, 698], [391, 705], [415, 708], [422, 681], [420, 648], [682, 652], [715, 637]] as Point[]).entries()) {
     tree(point, 0.68 + random() * 0.26, index % 3)
   }
+
+  plants.bush([595, 276], 1.05, 1.33, 1.18, 0)
+  plants.bush([589, 276], 0.84, 1.09, 0.96, 0)
 
   // Low clipped shrubs flank the open side of the pavilion.
   for (const point of [[717, 284], [741, 368], [720, 426], [634, 409]] as Point[]) plants.lamp(point)
