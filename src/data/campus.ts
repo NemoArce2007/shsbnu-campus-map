@@ -105,7 +105,7 @@ export const westGardenWater: Point[] = [
 export const westGardenWaterIsland: Point[] = [[630, 342], [642, 342], [646, 348], [646, 355], [643, 357], [632, 357]]
 export const mottoStonePosition: Point = [677, 288]
 // Approximate area identified by alumni. The tree canopy obscures the bases in the survey.
-export const petrifiedWoodPosition: Point = [591, 287]
+export const petrifiedWoodPosition: Point = [591, 277]
 export const sailsPosition: Point = [703, 362]
 
 // Open runs leave a break where the footstones meet the main paved walk.
@@ -371,7 +371,7 @@ export const places: Place[] = [
     id: 'petrified-wood', name: '伯仲硅木', category: 'facility', tone: 'garden',
     area: '中心花园西北角', at: petrifiedWoodPosition, height: 2.1, priority: 16,
     aliases: ['硅化木', '硅木', '木化石'],
-    description: '沿石板路向西走，路北侧的灌木前有两截一高一低的硅化木，前方立着一块斜面说明石。造型参考校方照片，位置按校友回忆估算。',
+    description: '伯仲硅木面朝博学楼。说明石立在两截硅化木前，背后是靠近石板路的树丛。造型参考校方照片，位置按校友回忆估算。',
     sources: [campusScenery],
   },
   {

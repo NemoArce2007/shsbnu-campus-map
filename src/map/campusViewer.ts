@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { mapBounds, places, toWorld, type Place } from '../data/campus'
+import { mapBounds, petrifiedWoodPosition, places, toWorld, type Place } from '../data/campus'
 import { createCampusScene } from './campusScene'
 import { atHeight } from './geometry'
 
@@ -44,14 +44,14 @@ const exteriorViews = new Map(Object.entries({
 }))
 const closeUpZoom = new Map([['gate', 3.8], ['bridge', 4.7], ['petrified-wood', 9]])
 const monumentViews = new Map(Object.entries({
-  pavilion: { direction: new THREE.Vector3(0.21, 0.34, -1), elevation: 2.17, halfHeight: 4.08, halfWidth: 4.87 },
+  pavilion: { direction: new THREE.Vector3(0.21, 0.34, -1), elevation: 2.17, halfHeight: 4.08, halfWidth: 4.87, radius: 6.96 },
   gym: { direction: new THREE.Vector3(-1, 0.68, 0.2), elevation: 5.25, zoom: 6.05 },
   garden: { direction: new THREE.Vector3(0.21, 0.88, 1), elevation: 1.2, zoom: 4.8 },
   pond: { direction: new THREE.Vector3(-0.43, 0.67, 1), elevation: 0.81, zoom: 15.7 },
   basketball: { direction: new THREE.Vector3(0.17, 3.65, 1), elevation: 1.1, zoom: 3.65 },
   // Look over 博学楼 from the north so the inscription is visible at the normal orbit radius.
   'motto-stone': { direction: new THREE.Vector3(-0.28, 2.72, -1), elevation: 0.95, zoom: 18 },
-  'petrified-wood': { direction: new THREE.Vector3(0.19, 0.74, 1), elevation: 0.91, halfHeight: 2.46, halfWidth: 2.72 },
+  'petrified-wood': { direction: new THREE.Vector3(-0.21, 0.49, -1), elevation: 0.91, halfHeight: 2.21, halfWidth: 2.28, radius: 5.82 },
   'three-sails': { direction: new THREE.Vector3(-0.55, 0.99, 1), elevation: 1.91, zoom: 8.8 },
 }))
 const [west, north] = toWorld([mapBounds.west, mapBounds.north])
@@ -139,6 +139,11 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   const labelPlaces = [...places].sort((a, b) => a.priority - b.priority)
   const labelAnchors = new Map(places.map((place) => [place.id, atHeight(place.at, place.height)]))
+  // Seen from above, the north edge of the inclined marker projects higher
+  // than the trunks. Keep the label above both without moving the focus point.
+  const markerEdge = atHeight(petrifiedWoodPosition, 0.82)
+  markerEdge.z -= 1
+  const projectedEdge = new THREE.Vector3()
   let labelSizes = new WeakMap<HTMLButtonElement, number>()
   let width = 0
   let height = 0
@@ -234,15 +239,14 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   function focus(place: Place, animate = true): void {
     const monument = view === 'orbit' ? monumentViews.get(place.id) : undefined
     const elevation = view === 'plan' ? 0 : monument?.elevation ?? Math.max(2, place.height * 0.46)
-    const entrance = view === 'orbit' && place.id === 'pavilion'
     const zoom = monument?.halfHeight ? Math.min(camera.top / monument.halfHeight, camera.right / monument.halfWidth)
       : monument?.zoom ?? closeUpZoom.get(place.id) ?? (place.category === 'ground' ? 1.75 : 2.25)
     const direction = view === 'orbit' ? monument?.direction ?? exteriorViews.get(place.id) : undefined
     controls.maxZoom = Math.max(mapMaxZoom, zoom * 1.15)
     const target = atHeight(place.at, elevation)
-    if (entrance) target.x += 0.8
+    if (monument && place.id === 'pavilion') target.x += 0.8
     if (monument && place.id === 'gym') target.x -= 12.1
-    move(target, zoom, animate, direction, entrance ? 6.96 : orbitDistance)
+    move(target, zoom, animate, direction, monument?.radius ?? orbitDistance)
   }
 
   function setMode(next: ViewMode): void {
@@ -268,7 +272,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     const ordered = active ? [active, ...labelPlaces.filter((place) => place.id !== active?.id)] : labelPlaces
     const drawn: Array<{ x: number; y: number; w: number }> = []
     const compact = width < 610
-    const atEntrance = active?.id === 'pavilion' && view === 'orbit' && perspectiveCamera.position.distanceTo(controls.target) < 12
+    const closeUp = view === 'orbit' && perspectiveCamera.position.distanceTo(controls.target) < 12
     const budget = camera.zoom > 1.25 ? 24 : compact ? 8 : 17
     const placements = compact
       ? [[0, 5], [-25, 27], [25, 27]]
@@ -278,11 +282,15 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
       if (!label) continue
       const focused = place.id === active?.id
       const anchor = labelAnchors.get(place.id)
-      if (((!layers.labels || atEntrance) && !focused) || !anchor || (!focused && drawn.length >= budget)) {
+      if (((!layers.labels || closeUp) && !focused) || !anchor || (!focused && drawn.length >= budget)) {
         label.dataset.visible = 'false'
         continue
       }
       projected.copy(anchor).project(renderedCamera)
+      if (place.id === 'petrified-wood') {
+        projectedEdge.copy(markerEdge).project(renderedCamera)
+        projected.y = Math.max(projected.y, projectedEdge.y)
+      }
       const anchorX = (projected.x * 0.5 + 0.5) * width
       const anchorY = (0.5 - projected.y * 0.5) * height
       let w = labelSizes.get(label)

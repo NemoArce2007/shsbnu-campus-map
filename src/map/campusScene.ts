@@ -409,6 +409,9 @@ export function createCampusScene() {
   addGardenMonuments(map, mark)
   const wood = petrifiedWood()
   wood.position.copy(atHeight(petrifiedWoodPosition, 0.116))
+  // The marker is on local +Z. Turn it toward the south facade of 博学楼.
+  const [, westFacade, eastFacade] = footprint(665144997)
+  wood.rotation.y = Math.PI + Math.atan2(westFacade[1] - eastFacade[1], eastFacade[0] - westFacade[0])
   map.add(wood)
   mark(wood, 'petrified-wood')
   landscape.shade.spot(petrifiedWoodPosition, 1.32)
@@ -472,8 +475,10 @@ export function createCampusScene() {
     tree(point, 0.68 + random() * 0.26, index % 3)
   }
 
-  plants.bush([595, 276], 1.05, 1.33, 1.18, 0)
-  plants.bush([589, 276], 0.84, 1.09, 0.96, 0)
+  // Keep the shrubs on the stepping-stone side, behind the trunks.
+  const [woodX, woodZ] = petrifiedWoodPosition
+  plants.bush([woodX - 4, woodZ + 11], 1.05, 1.33, 1.18, 0)
+  plants.bush([woodX + 3, woodZ + 11], 0.84, 1.09, 0.96, 0)
 
   // Low clipped shrubs flank the open side of the pavilion.
   for (const point of [[717, 284], [741, 368], [720, 426], [634, 409]] as Point[]) plants.lamp(point)
