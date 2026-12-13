@@ -407,7 +407,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
     const density = renderer.domElement.height * camera.zoom / (2 * camera.top)
     const detail = String(camera.zoom > 1.5)
     if (viewport.dataset.detail !== detail) viewport.dataset.detail = detail
-    updateDetail(density)
+    if (updateDetail(density)) renderer.shadowMap.needsUpdate = true
     const nearEye = view === 'orbit' && perspectiveCamera.position.distanceToSquared(controls.target) < 65 ** 2
     scene.fog = nearEye ? haze : null
     if (frameSun(controls.target, nearEye && !flight ? Math.max(camera.top, camera.right) / camera.zoom : Infinity)) {

@@ -7,7 +7,7 @@ export function gardenRocks() {
   const random = seeded(8301)
   const matrix = new THREE.Object3D()
   const stones: { matrix: THREE.Matrix4; color: THREE.Color }[] = []
-  const shades = ['#bdb49f', '#999687', '#d7cdb9', '#a8a496', '#8a897d']
+  const shades = ['#a19b8d', '#88877b', '#bfb7a7', '#9a978a', '#7a796b']
   function bank(a: Point, b: Point) {
     const direction = Math.atan2(a[1] - b[1], b[0] - a[0])
     const count = Math.ceil(distance(a, b) / 0.183)
@@ -34,9 +34,16 @@ export function gardenRocks() {
       const r = 1 + .085 * Math.sin(5*x + 3*y) * Math.cos(6*z - 2*y)
       position.setXYZ(i, x*r, Math.min(.77, y*r), z*r)
     }
+    // Darken the wetted part of each stone at the waterline.
+    const colors: number[] = []
+    for (let i = 0; i < position.count; i++) {
+      const shade = .41 + .59 * THREE.MathUtils.smoothstep(position.getY(i), -.55, .46)
+      colors.push(shade, shade, shade)
+    }
+    pebble.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
     pebble.computeVertexNormals()
     const instanced = new THREE.InstancedMesh(pebble,
-      new THREE.MeshStandardMaterial({ roughness: 0.89 }), stones.length)
+      new THREE.MeshStandardMaterial({ roughness: 0.89, vertexColors: true }), stones.length)
     stones.forEach(({ matrix, color }, i) => {
       instanced.setMatrixAt(i, matrix)
       instanced.setColorAt(i, color)

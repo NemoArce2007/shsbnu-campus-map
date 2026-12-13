@@ -97,7 +97,10 @@ export async function collect() {
           (id === 'gym' && ['silverRoof', 'flashing'].includes(mesh.material.name)))) return
         const attrs = {}
         for (const key of ['position','color','uv','normal']) {
-          if (g.attributes[key]) attrs[key] = buffer(new Float32Array(g.attributes[key].array))
+          const attr = g.attributes[key]
+          if (!attr) continue
+          if (!attr.array.every(Number.isFinite)) throw Error(`Non-finite ${key} on ${id || g.type}`)
+          attrs[key] = buffer(new Float32Array(attr.array))
         }
         const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
         survey.meshes.push({

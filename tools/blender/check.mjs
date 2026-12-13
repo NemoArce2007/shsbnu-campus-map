@@ -23,8 +23,16 @@ function checkGarden(plan, { geometry, rise }) {
     ...[plan.mottoStonePosition, plan.petrifiedWoodPosition, plan.sailsPosition].map(rise),
   ]
   assert(flat.every(h => Math.abs(h) < .001), 'The garden slopes overlap a path, pond or landmark')
-  const heights = plan.gardenStepPaths.flatMap(path => profile(path))
-  assert(heights.every(Number.isFinite) && Math.max(...heights) > .2, 'Missing relief along the stones')
+  for (const path of plan.gardenStepPaths) {
+    const heights = profile(path)
+    assert(heights.every(Number.isFinite) && Math.max(...heights) - Math.min(...heights) > .2,
+      'Missing relief along the stones')
+    // Each interval is at most one plan unit. Catch steep spikes beside
+    // the channels, where a sharp transition can expose a whole tread.
+    const limit = plan.distanceToWorld(1) * .5
+    assert(heights.slice(1).every((h,i) => Math.abs(h - heights[i]) < limit),
+      'Check the slope of the bank under the stepping stones')
+  }
   geometry.dispose()
 }
 

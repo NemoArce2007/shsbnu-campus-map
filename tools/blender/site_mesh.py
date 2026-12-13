@@ -76,7 +76,7 @@ def import_part(item):
         variants = {}
         for index, row in enumerate(matrices):
             if item.get('tints'):
-                dye = tuple(np.round(read(item['tints'],3)[index]*12)/12)
+                dye = tuple(np.round(read(item['tints'],3)[index]*48)/48)
                 if dye not in variants:
                     copy = mesh.copy()
                     copy.color_attributes.remove(copy.color_attributes['Color'])

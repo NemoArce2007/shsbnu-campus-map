@@ -92,7 +92,9 @@ export function addPlazaFlag(parent: THREE.Group, location: Point) {
   function wave(time: number): void {
     for (let i = 0; i < positions.count; i++) {
       const y = rest.getY(i)
-      const span = rest.getX(i) / flagWidth
+      // The translated Float32 position at the hoist can be just below
+      // zero. Use the exact [0, 1] texture coordinate for fractional powers.
+      const span = geometry.attributes.uv.getX(i)
       const phase = span * 8 + y * 0.85 - time * 0.006
       const billow = 0.24 * Math.sin(phase) + 0.08 * Math.sin(phase * 1.7 + time * 0.003)
       positions.setY(i, y - 0.12 * span ** 2 + 0.045 * span * Math.cos(phase))

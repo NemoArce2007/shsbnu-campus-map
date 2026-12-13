@@ -273,14 +273,53 @@ def track():
             a.block(x-.86+j*.192,7.42,.03,1.85,.068,3.65,'#abada5',True)
 
 
+def roof_services():
+    # Long insulated runs and the short return beside the science plant room
+    # in the aerial views. Dimensions and support spacing are approximate.
+    for key, point, level, length, skew in (
+        ('science', (849,529), 21.38, 8.42, .082),
+        ('boxue', (727,198), 21.53, 11.72, .047),
+    ):
+        run = part(key, '通风管道与支架', 'Alloy', pick=True)
+        trim = part(key, '管道折边与风口', 'Alloy', 'near')
+        u = (X + Y*skew).normalized()
+        v = Z.cross(u)
+        p = at(point, level)
+        run.box(p + Z*.86, length, 1.17, .94, '#b5b9bc', u)
+        for i in range(6):
+            c = p + u * ((i/5 - .5)*(length - .62))
+            run.box(c + Z*.195, .2, 1.53, .4, '#828689', u)
+            trim.box(c + Z*.86, .062, 1.21, .99, '#dadbd5', u)
+        end = p + u * (length/2 - .71)
+        run.box(end - v*1.04 + Z*.86, 1.44, 1.5, .95, '#afb6ba', u)
+        run.box(end - v*1.81 + Z*.88, 1.33, .048, .71, '#454e56', u)
+        for i in range(6):
+            trim.box(end - v*1.85 + Z*(.57 + i*.12), 1.28, .065, .044, '#b7bfbe', u)
+        for i in range(3):
+            start = p + u*(length*.5 + .45 + i*.45) + v*.76 + Z*.66
+            elbow = start - v*(2.19 + i*.33)
+            run.rod(start, elbow, .114, '#939b9d')
+            run.rod(elbow, elbow - Z*.66, .118, '#9ba2a0')
+            run.rod(start, start - u*(.68 + i*.45), .112, '#8d9699')
+
+    # Raised folded seams sit on the existing clipped metal deck.
+    deck = next(m for m in PLAN['masses'] if m['id']=='innovation' and m['style']['roof']=='metalDeck')
+    a, b, c, d = [at(p, deck['top']) for p in deck['points']]
+    ribs = part('innovation', '金属屋面立缝', 'Alloy', pick=True)
+    for j in range(38):
+        start, end = a.lerp(b, j/37), d.lerp(c, j/37)
+        ribs.box((start + end)*.5 + Z*.05, (end-start).length, .053, .112, '#9ba8b9', (end-start).normalized())
+
+
 def rooftops():
+    roof_services()
     # Approximate runs of plant, aligned to each roof. Keep their grilles
     # out of the overview and the maintenance walk around the dome clear.
     for key, point, level, count, skew in (
         ('boxue', (598,180), 21.56, 4, .047),
         ('boxue', (602,214), 21.56, 3, .047),
         ('boxue', (735,164), 21.53, 4, .047),
-        ('science', (850,531), 21.38, 4, .08),
+        ('art', (895,439), 15.947, 3, .08),
         ('science', (858,573), 19.86, 3, .06),
         ('dorm', (162,505), 28.18, 3, -18.8),
     ):

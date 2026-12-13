@@ -42,9 +42,9 @@ def tile(name, width, height, albedo, relief=None):
 
 def palettes(plan):
     PAINT.update(plan['paint'])
-    PAINT.update(studyBrick='#ce876b', diningBrick='#b76551', salmonBrick='#c77862',
-                 scienceBrick='#d79978', staffBrick='#d88959', lime='#b8bf58',
-                 grayRoof='#78848c', greenMembrane='#51907a', foliageRoof='#668259',
+    PAINT.update(studyBrick='#cc8371', diningBrick='#b76551', salmonBrick='#c57867',
+                 scienceBrick='#cf8e79', staffBrick='#d88959', lime='#b0b766',
+                 grayRoof='#7e8489', greenMembrane='#498271', foliageRoof='#586d46', metalDeck='#92a5bb',
                  glassBlue='#97c8e0', glassReflect='#aed3e7', glassDark='#749fbb')
     rng = np.random.default_rng(1953)
     y, x = np.mgrid[0:SIZE, 0:SIZE] / SIZE
@@ -52,7 +52,7 @@ def palettes(plan):
     # Half-bond red brick. Mortar is recessed and slightly less saturated.
     row = (y * 16).astype(int)
     u = (x * 8 + row * .5) % 8
-    shade = rng.uniform(.83, 1.02, (16, 8))[row, u.astype(int)]
+    shade = rng.uniform(.79, 1.065, (16, 8))[row, u.astype(int)]
     edge = np.minimum(np.abs((u + .5) % 1 - .5) * .245, np.abs((y * 16 + .5) % 1 - .5) * .079)
     brick = np.clip((edge - .002 + grain * .02) / .005, 0, 1)
     albedo = (shade + grain * 1.8)[:, :, None] * (.79 + .21 * brick[:, :, None])
@@ -65,7 +65,7 @@ def palettes(plan):
          .009 * np.minimum(1, np.minimum(line, joint) * 34))
     # Tileable mottling and oxidation at the standing seams.
     a, b = 2*np.pi*x, 2*np.pi*y
-    patina = .053*np.cos(2*a + np.sin(3*b)) * np.sin(b + np.cos(a))
+    patina = .092*np.cos(2*a + np.sin(3*b)) * np.sin(b + np.cos(a))
     patina += .024*np.sin(7*a + 3*np.sin(6*b))*np.cos(5*b + 2*np.sin(4*a))
     streak = .035*np.sin(a*14 + np.sin(2*b)) + grain*.95 + patina
     seam = np.clip(1 - line * 32, 0, 1)

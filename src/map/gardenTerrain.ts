@@ -3,7 +3,7 @@ import { cuihuWater, distanceToWorld, gardenFootprint, gardenPaths, golfGreen, l
   toWorld, westGardenWater, type Point } from '../data/campus'
 
 const { clamp, smoothstep } = THREE.MathUtils
-const west = 562, north = 256, pitch = 1.75, columns = 154, rows = 150
+const west = 562, north = 256, pitch = 1.32, columns = 204, rows = 199
 
 function gap([x, z]: Point, points: Point[], closed: boolean, interior = false) {
   let inside = false
@@ -38,17 +38,18 @@ function hill(p: Point) {
     Math.exp(-(((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2))
   // Broad shoulders either side of the winding stream, with a saddle at the
   // cross path. Footstones ride this surface. Only paved paths cut into it.
-  const relief = .94 * mound(608, 291, 34, 26) + .88 * mound(590, 353, 26, 58)
-    + 1.11 * mound(646, 316, 22, 34) + 1.23 * mound(683, 372, 23, 33)
-    + .89 * mound(618, 427, 47, 33) + .69 * mound(664, 421, 32, 27)
-    + 1.04 * mound(606, 478, 30, 28) + 1.14 * mound(691, 474, 40, 28)
-    + .57 * mound(709, 293, 21, 22) + .52 * mound(778, 357, 29, 14)
-    + .65 * mound(796, 293, 24, 26)
+  const relief = 1.27 * mound(606, 292, 27, 24) + 1.18 * mound(590, 353, 23, 49)
+    + 1.98 * mound(643, 309, 21, 24) + 1.83 * mound(683, 372, 21, 29)
+    + 1.36 * mound(618, 427, 36, 29) + .99 * mound(664, 421, 32, 27)
+    + 1.43 * mound(606, 478, 29, 27) + 1.58 * mound(691, 474, 35, 25)
+    + .68 * mound(699, 296, 18, 18) + .62 * mound(778, 357, 29, 14)
+    + .78 * mound(796, 293, 24, 26)
   const undulation = .053 * Math.sin((x + z) / 9) * Math.cos(z / 11) + .029 * Math.cos(x / 5 + z / 7)
   // Limit the grade in narrow gaps without producing a sharp ridge at the
   // midpoint between the two banks.
   const span = Math.max(0, clear - .42)
-  const gradeLimit = .43 * span * smoothstep(span, 0, 1.28)
+  // Ease in from level ground without overshooting the bank gradient.
+  const gradeLimit = .455 * (span - .25 * (1 - Math.exp(-span / .25)))
   const height = Math.max(0, relief + undulation)
   return gradeLimit > 0 ? gradeLimit * Math.tanh(height / gradeLimit) : 0
 }
@@ -65,9 +66,10 @@ export function gardenTerrain() {
       const [x, z] = toWorld(p)
       const h = hill(p)
       vertices.push(x, h, z)
-      const open = smoothstep(h, 0, .8)
-      const light = .08 * Math.sin(.75*x + .36*z) * Math.cos(z*.95) * open
-      colors.push(1 + .21*open + light, 1 + .13*open + light, 1 - .16*open + light)
+      // Cooler damp hollows and drier grass at the crest of each bank.
+      const open = smoothstep(h, 0, 1.45)
+      const light = .09 * Math.sin(.75*x + .36*z) * Math.cos(z*.95)
+      colors.push(.87 + .49*open + light, .92 + .25*open + light, .99 - .27*open + light)
       uv.push(x, -z)
       if (i && j) {
         const a = (j-1) * stride + i-1
@@ -84,6 +86,12 @@ export function gardenTerrain() {
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   geometry.setIndex(faces)
   geometry.computeVertexNormals()
+  const tint = geometry.getAttribute('color')
+  const normal = geometry.getAttribute('normal')
+  for (let i = 0; i < tint.count; i++) {
+    const shade = 1 + .41 * (normal.getX(i) * .6 + normal.getZ(i) * .8)
+    tint.setXYZ(i, tint.getX(i) * shade, tint.getY(i) * shade, tint.getZ(i) * (.33 + .67 * shade))
+  }
   geometry.translate(0, 0.11, 0)
 
   // Sample the same two triangles used for display, including at the banks.

@@ -63,7 +63,7 @@ export function facadeReflection(scene: THREE.Scene) {
             sheen = mix(sheen, sampleColor.rgb * (.27+.41*grazing), sampleColor.a);
           }
         }
-        outgoingLight += sheen * ${glass ? '1.' : '.37'};
+        outgoingLight += sheen * ${glass ? '.58' : '.24'};
         #include <opaque_fragment>
       `)
     }
