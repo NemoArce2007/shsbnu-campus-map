@@ -401,7 +401,7 @@ export function createCampusScene(architecture?: Architecture) {
   addWater(westGardenWater, 'garden', [westGardenWaterIsland])
 
   const bank = rocks.mesh()
-  const willow: Point = [739.45, 302.75]
+  const willow: Point = [739.15, 302.75]
   const grass = gardenGrass(terrain.rise, willow)
   const hedge = bridgeHedge(terrain.rise)
   map.add(bank, grass, hedge.mesh)
@@ -522,7 +522,7 @@ export function createCampusScene(architecture?: Architecture) {
   ]
   const plantingPaths = [...gardenPaths, ...gardenStepPaths.map((points) => ({ points, width: stepWidth }))]
   const pathSegments = plantingPaths.flatMap(({ points, width }) =>
-    points.slice(1).map((end, i) => ({ start: points[i], end, clearance: width / 2 + 1.25 })),
+    points.slice(1).map((end, i) => ({ start: points[i], end, halfWidth: width / 2 })),
   )
   function distanceFromLine([x, z]: Point, [ax, az]: Point, [bx, bz]: Point): number {
     const dx = bx - ax
@@ -530,11 +530,11 @@ export function createCampusScene(architecture?: Architecture) {
     const along = THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / (dx ** 2 + dz ** 2), 0, 1)
     return Math.hypot(x - ax - along * dx, z - az - along * dz)
   }
-  function plantingSpace(point: Point): boolean {
+  function plantingSpace(point: Point, verge = 1.25): boolean {
     const [x, z] = point
     if (x < 105 && z > 77 && z < 282) return false
     if (campusFence.some((end, index) => index > 0 && distanceFromLine(point, campusFence[index - 1], end) < 5.5)) return false
-    if (pathSegments.some(({ start, end, clearance }) => distanceToWorld(distanceFromLine(point, start, end)) < clearance)) return false
+    if (pathSegments.some(({ start, end, halfWidth }) => distanceToWorld(distanceFromLine(point, start, end)) < halfWidth + verge)) return false
     return plantingObstacles.every((ring) => {
       let inside = false
       const edges = openRing(ring)
@@ -579,10 +579,10 @@ export function createCampusScene(architecture?: Architecture) {
     [682,456,1.78,4.37,4], [703,406,2.14,4.92,5],
     // 留出湖心、桥头与练习场的开口。
     [782,293,2.69,7.21,9], [804,308,1.74,4.91,7], [799,328,2.47,5.68,6],
-    [789,364,1.63,3.72,4], [769,363,2.95,7.83,4],
+    [789,364,1.63,3.72,4], [769.7,363,2.53,7.52,4],
     [700,380,2.52,7.78,6],
     // 石阶内弯保留小树，较高的树冠落在两处草坡上。
-    [689,303,1.55,4.03,7], [643,321,1.86,3.76,5], [677,377,2.04,4.89,4],
+    [689,303,1.55,4.03,7], [643,321,1.86,3.76,5], [679,377,2.17,5.31,4],
     [665,412,3.15,6.95,9], [637,418,3.42,6.38,5],
     [587,389,2.27,4.57,4], [602,426,1.67,4.58,7],
   ]
@@ -591,13 +591,15 @@ export function createCampusScene(architecture?: Architecture) {
   }
   // Tall amber tree seen against the inside corner of 博学楼 in the orbit.
   const lakeside: Point = [790, 280]
-  const northBank: Point = [710.73, 307.56]
-  const southBank: Point = [719, 370]
-  const pondEdge: Point = [745, 355]
+  const northBank: Point = [711.17, 307.58]
+  // The tree beyond the right parapet grows on the narrow verge before
+  // the junction. The centre of the trunk must stay clear of the paving.
+  const southBank: Point = [726.55, 353]
+  const pondEdge: Point = [743.65, 355]
   if (plantingSpace(lakeside)) plants.gardenTree(lakeside, 2.61, 13.12, 4, 'upright')
-  if (plantingSpace(northBank)) plants.gardenTree(northBank, 3.16, 8.89, 9, 'overhang')
-  if (plantingSpace(southBank)) plants.gardenTree(southBank, 2.82, 7.45, 6, 'spreading')
-  if (plantingSpace(pondEdge)) plants.gardenTree(pondEdge, 2.37, 7.14, 6, 'waterside')
+  if (plantingSpace(northBank)) plants.gardenTree(northBank, 3.02, 8.89, 9, 'overhang')
+  if (plantingSpace(southBank, .40)) plants.gardenTree(southBank, 2.46, 6.82, 6, 'spreading')
+  if (plantingSpace(pondEdge)) plants.gardenTree(pondEdge, 2.04, 6.82, 6, 'waterside')
   map.add(weepingWillow(willow, terrain.rise(willow), sprays.bark, light.cover))
   landscape.shade.spot(willow, 2.04)
   landscape.shade.spot(willow, .79)
@@ -611,7 +613,7 @@ export function createCampusScene(architecture?: Architecture) {
   plants.bush([woodX + 3, woodZ + 11], 0.84, 1.09, 0.96, 0)
 
   // Low clipped shrubs flank the open side of the pavilion.
-  for (const point of [[717, 284], [741, 368], [720, 426], [634, 409]] as Point[]) plants.lamp(point)
+  for (const point of [[717, 284], [742.6, 368], [720, 426], [634, 409]] as Point[]) plants.lamp(point)
   for (const [x, z] of [[749, 262], [746, 266], [762, 261], [765, 265]]) {
     plants.bush([x, z], 0.57, 0.75, 0.62, 3)
   }

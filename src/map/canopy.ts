@@ -139,8 +139,14 @@ export function foliage(cover: (p: THREE.Vector3, size: number) => void) {
         // Diffuse light from the sky still reaches the undersides of leaves.
         // Keep fine branches dark and let the outer sprays catch the sun.
         float leafTip = smoothstep(.26, .96, fract(2. * vMapUv.y));
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(vec3(.054,.082,.105),
-          vec3(.143,.189,.168), leafTip);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(vec3(.055,.083,.105),
+          vec3(.144,.19,.17), leafTip);
+        // Skylight reaches the tips of high shoots more readily than the
+        // inner branches. Keep the lower hedge and shaded roots dark.
+        vec3 world = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
+        float skyView = smoothstep(1.9, 6.4, world.y);
+        float scatter = skyView * mix(.38, 1., leafTip);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.336,.361,.432) * scatter;
         #include <aomap_fragment>
       `)
   }
@@ -235,15 +241,24 @@ export function canopy(rise: (p: Point) => number, sprays: Foliage) {
     // Separate its tiers from the broader crown over the path to its west.
     const shore = habit === 'waterside'
     const spreading = habit === 'spreading'
-    if (shore || spreading) color.multiply(new THREE.Color(1.12, 1.32, 1.54))
+    if (shore || spreading) color.multiply(new THREE.Color(1.16, 1.34, 1.55))
     const arch = habit === 'overhang'
-    const stem = arch ? .213 : shore ? .098 : (.064 + radius * .047) * (open && height < 8.5 ? .78 : 1)
+    const stem = arch ? .213 : shore ? .085 : (.064 + radius * .047) * (open && height < 8.5 ? .78 : 1)
     const lower = base.clone().addScaledVector(up, -.13)
     const trunk = base.clone().add(offset(phase, .043, 1.08))
     const fork = base.clone().add(offset(phase, .11 + .25 * random(), Math.max(1.77, height * ((open ? .37 : .32) + .10 * random()))))
+    if (spreading) {
+      trunk.x += .23
+      fork.x += .205
+    }
+    if (shore) {
+      trunk.x += .036
+      fork.x += .11
+    }
     if (arch) {
       // A low lateral arm reaches over the path opposite the willow.
-      fork.copy(base).add(new THREE.Vector3(.021, 3.59, .12))
+      trunk.copy(base).add(new THREE.Vector3(-.082, 1.08, .035))
+      fork.copy(base).add(new THREE.Vector3(-.215, 3.81, -.03))
       const crotch = fork.clone().add(new THREE.Vector3(.43, .55, .69))
       limb(fork, crotch, .128, .086)
       for (let j = 0; j < 4; j++) {
@@ -280,14 +295,14 @@ export function canopy(rise: (p: Point) => number, sprays: Foliage) {
     const count = street ? 5 : slim ? 6 : open ? 9 : 8
     // A bent leader with successively shorter, asymmetrical side boughs.
     const leader = base.clone().add(offset(phase + .58, radius * (.13 + random() * .27), height))
-    if (shore) leader.add(new THREE.Vector3(.43, .28, 0))
+    if (shore) leader.add(new THREE.Vector3(-.27, -.54, 0))
     if (spreading) {
-      leader.add(new THREE.Vector3(.76, .83, 1.15))
+      leader.add(new THREE.Vector3(-.65, .30, 1.15))
       // A high lateral reaches over the bridge axis. Leave sky between the
       // terminal shoots instead of broadening the entire silhouette.
       const root = fork.clone().lerp(leader, .52)
-      const knee = base.clone().add(new THREE.Vector3(1.94, height*.95, .46))
-      const end = base.clone().add(new THREE.Vector3(3.51, height*1.04, .21))
+      const knee = base.clone().add(new THREE.Vector3(1.32, height*.92, .46))
+      const end = base.clone().add(new THREE.Vector3(2.26, height*1.02, .21))
       limb(root, knee, .068, .044)
       limb(knee, end, .043, .008)
       for (let i = 0; i < 7; i++) {
@@ -306,7 +321,12 @@ export function canopy(rise: (p: Point) => number, sprays: Foliage) {
       const reach = radius * spread * exposure * (.59 + .54 * random()) * (open ? 1.14 - .66*u**3 : 1 - .64*u**3)
       const elbow = root.clone().add(offset(a + .27, reach * .53, (.055 + .16 * random()) * height))
       const tip = root.clone().add(offset(a, reach * .95, height * (.14 + random() * .23) * (1 - .5 * u)))
-      if (spreading && tip.x > root.x) tip.x += .46
+      // Leave a gap above the waterside tree's lower west-facing tier.
+      if (shore) {
+        tip.y -= .56 * u + .13
+        elbow.y -= .27 * u
+      }
+      if (spreading && tip.x < root.x) tip.x -= .44
       limb(root, elbow, stem * (.56 - u * .32), stem * .29)
       limb(elbow, tip, stem * .30, .025)
       if (!i) limb(fork, leader, stem * .67, .033)
@@ -315,10 +335,14 @@ export function canopy(rise: (p: Point) => number, sprays: Foliage) {
         const bud = elbow.clone().add(twig)
         limb(elbow, bud, .014, .004)
         fan(bud, twig, .62, .83, a, color, .67 + .39*u)
+        const lateral = offset(a - 1.37, .62, .26*Math.cos(2.9*i))
+        const offshoot = root.clone().lerp(elbow, .46).add(lateral)
+        limb(root, offshoot, .019, .005)
+        fan(offshoot, lateral, .54, .86, i, color, .60 + .32*u)
       }
       const width = Math.min(radius, height * .49)
       const forks = street ? 3 : open ? 4 : 5
-      const rim = shore || spreading ? .19 + .53*u : 0
+      const rim = shore || spreading ? .14 + .43*u : 0
       for (let k = 0; k < forks; k++) {
         const side = k % 2 ? 1 : -1
         const split = (k + .5) / forks

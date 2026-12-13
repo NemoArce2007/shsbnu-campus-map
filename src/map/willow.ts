@@ -70,8 +70,8 @@ export function weepingWillow(position: Point, rise: number, bark: THREE.MeshSta
       const reach = radius * (pendant ? .33 + random()*.26 : .48 + random() * .71)
       const top = height + .24 * random()
       // Carry lower shoots over the water, leaving clearance above the walk.
-      const clearance = Math.cos(bearing) * reach < -.16 ? 4.47 : 1.34
-      const length = Math.min(top - clearance, pendant ? 5.76 : 4.18 + 1.86 * random())
+      const clearance = Math.cos(bearing) * reach < -.16 ? 5.03 : 1.34
+      const length = Math.min(Math.max(.19, top - clearance), pendant ? 5.76 : 4.18 + 1.86 * random())
       const tip = offset(bearing, reach, top)
       // Sample the hanging sprays below their supporting branch.
       cover(offset(bearing, reach + .42, top - .31*length).add(tree.position), 1.68)

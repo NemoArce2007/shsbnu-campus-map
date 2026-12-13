@@ -1,5 +1,19 @@
 import * as THREE from 'three'
-import { gardenFootprint, toWorld } from '../data/campus'
+import { gardenFootprint, gardenJunction, toWorld } from '../data/campus'
+
+// The open lawn south of the bridge admits northern skylight. Model its
+// contribution in world space so the gain follows the wall as the camera
+// rotates. Roofs and walls facing away from the lawn are unaffected.
+const court = toWorld(gardenJunction)
+export const courtyardLight = `
+  float courtyardSky(vec3 worldPoint, vec3 normalWorld) {
+    vec2 toCourt = vec2(${court[0].toFixed(4)}, ${court[1].toFixed(4)}) - worldPoint.xz;
+    float distanceToCourt = length(toCourt);
+    float facing = dot(normalWorld.xz, toCourt) / max(distanceToCourt, 1.);
+    return smoothstep(.24, .84, facing) * max(0., -normalWorld.z)
+      * (1. - smoothstep(42., 67., distanceToCourt));
+  }
+`
 
 // Integrate the actual leaf clusters once. Red follows the sun, green sees
 // the broader overhead canopy. The shadow map still supplies individual

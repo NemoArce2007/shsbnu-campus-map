@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
+import { courtyardLight } from './gardenLight'
 import { atHeight } from './geometry'
 import { footprint, southeastFootprints, type Point } from '../data/campus'
 
@@ -56,7 +57,7 @@ export function facadeReflection(scene: THREE.Scene) {
       Object.assign(shader.uniforms, {
         courtyardImage: image, courtyardUV: { value: transform }, elevationPlane: { value: plane },
       })
-      shader.fragmentShader = `
+      shader.fragmentShader = courtyardLight + `
         uniform sampler2D courtyardImage;
         uniform mat4 courtyardUV;
         uniform vec4 elevationPlane;
@@ -68,8 +69,8 @@ export function facadeReflection(scene: THREE.Scene) {
         float horizon = smoothstep(-.12,.13,r.y + .033*sin(61.*r.x)*cos(93.*r.z));
         vec3 courtyard = mix(vec3(.019,.024,.036),vec3(.067,.091,.119),smoothstep(-.85,.06,r.y));
         vec3 sheen = mix(courtyard * (.54+.6*grazing), sky * (.19+.44*grazing), horizon);
+        vec3 world = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
         if (dot(worldNormal, elevationPlane.xyz) > .98) {
-          vec3 world = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
           if (abs(dot(vec4(world, 1.), elevationPlane)) < .98) {
             vec4 q = courtyardUV * vec4(world, 1.);
             vec4 sampleColor = texture2D(courtyardImage, clamp(q.xy / q.w, .002, .998));
@@ -82,6 +83,9 @@ export function facadeReflection(scene: THREE.Scene) {
         // The recessed panes on shaded elevations reflect less bright sky.
         float openSky = smoothstep(-.28,.66,dot(worldNormal,normalize(vec3(123.,190.,155.))));
         outgoingLight += (${reflection}) * (.59+.41*openSky);
+        // On the shaded side, sky reflections alternate with darker panes
+        // facing the courtyard. Keep the room and blind colours visible.
+        outgoingLight += sky * horizon * (.119 + .18*grazing) * courtyardSky(world, worldNormal);
         #include <opaque_fragment>
       `)
     }

@@ -413,7 +413,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
     // out of the optical path. Orthographic plans stay clear at all zoom levels.
     const sight = perspectiveCamera.position.distanceTo(controls.target)
     haze.near = 8 + Math.max(0, sight - 25)
-    haze.far = haze.near + THREE.MathUtils.lerp(148, 685, THREE.MathUtils.smoothstep(sight, 14, 98))
+    haze.far = haze.near + THREE.MathUtils.lerp(171, 685, THREE.MathUtils.smoothstep(sight, 14, 98))
     scene.fog = view === 'orbit' ? haze : null
     if (frameSun(controls.target, nearEye && !flight ? Math.max(camera.top, camera.right) / camera.zoom : Infinity)) {
       renderer.shadowMap.needsUpdate = true

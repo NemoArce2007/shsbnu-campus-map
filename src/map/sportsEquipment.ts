@@ -99,7 +99,7 @@ function golfNet() {
   // texels so the grid stays white when downsampled.
   const size = 32
   const pixels = new Uint8Array(size * size * 4).fill(255)
-  for (let i = 0; i < size * size; i++) pixels[i * 4 + 3] = i % size < 3 || i < 3 * size ? 255 : 0
+  for (let i = 0; i < size * size; i++) pixels[i * 4 + 3] = i % size < 2 || i < 2 * size ? 255 : 0
   const map = new THREE.DataTexture(pixels, size, size)
   map.wrapS = map.wrapT = THREE.RepeatWrapping
   map.generateMipmaps = true

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { courtyardLight } from './gardenLight'
 import { canvasTexture, seeded } from './buildingMaterials'
 
 // Smooth periodic fields. The last cell interpolates back to the first, so
@@ -83,7 +84,7 @@ export function weatherSurface(material: THREE.MeshStandardMaterial, mask: THREE
   const roof = material.name === 'Roofing'
   material.customProgramCacheKey = () => 'weather-' + material.name
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+    shader.fragmentShader = courtyardLight + shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
       vec3 patina = texture2D(roughnessMap, vRoughnessMapUv).rgb;
       float roughnessFactor = min(1., roughness * (patina.g + .109));
       float wash = patina.r - .5;
@@ -99,6 +100,14 @@ export function weatherSurface(material: THREE.MeshStandardMaterial, mask: THREE
       float lowWall = (1.-abs(facadeNormal.y)) * (1.-elevation);
       reflectedLight.indirectDiffuse *= mix(vec3(.48,.56,.68),vec3(.93,1.04,1.14),sky);
       reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.042,.03,.021)*lowWall;
+      // Vertical walls looking away from the sun still see the open
+      // sky and receive diffuse reflection from the sunlit courtyard.
+      // Use the geometric normal so mortar and brick share an exposure.
+      vec3 plane = transformDirectionByInverseViewMatrix(nonPerturbedNormal, viewMatrix);
+      float openShade = courtyardSky(wp, plane);
+      vec3 skylight = mix(vec3(.044,.075,.090), vec3(.65,.73,.81), elevation);
+      vec3 courtyard = vec3(.19,.16,.125) * (1. - .54*elevation);
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * (skylight + courtyard) * openShade;
       reflectedLight.directDiffuse *= vec3(1.135,1.095,1.094);
       #include <aomap_fragment>
     `)

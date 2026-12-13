@@ -34,6 +34,13 @@ export function barkMaterial() {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
       float lime = smoothstep(.10, .23, vColor.g);
       diffuseColor *= mix(texture2D(map, vMapUv), vec4(.64,.66,.68,1.), .84 * lime);
+    `).replace('#include <aomap_fragment>', `
+      // Light scattered by the surrounding leaves picks out the upper
+      // forks even when the trunk is backlit. Keep the limewash neutral.
+      vec3 world = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
+      float bounce = smoothstep(1.15, 3.9, world.y);
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.142,.12,.096) * bounce;
+      #include <aomap_fragment>
     `)
   }
   return material
