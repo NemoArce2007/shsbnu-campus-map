@@ -30,7 +30,7 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
   }
   function gardenTree(p: Point, radius: number, height: number, tint: number) {
     grove.tree(p, radius, height, tint)
-    shade(p, radius * 1.65)
+    shade(p, radius * .74)
   }
   function tree(p: Point, scale: number, tint: number, avenue = false) {
     const radius = (avenue ? 1.87 : 2.55) * scale
@@ -100,8 +100,8 @@ export function gardenGrass(rise: (p: Point) => number, willow: Point) {
 
   // A low sward to either side of the 2.08 m bridge approach. Follow the
   // pavement in plan coordinates and taper the east patch along the lake.
-  root.set('#263321')
-  tip.set('#719154')
+  root.set('#35402b')
+  tip.set('#879f61')
   for (const side of [-1, 1]) {
     for (let i = 0; i < 2540; i++) {
       const t = random()
@@ -111,10 +111,11 @@ export function gardenGrass(rise: (p: Point) => number, willow: Point) {
       const fade = THREE.MathUtils.smoothstep(span,10,20)
       const height = (.39 + .28*random() + .095*Math.sin(p[0]*.87+p[1]*.55)) * (1-.6*fade)
       const scale = height * THREE.MathUtils.smoothstep(span,4.4,6)
-      // Indirect light beneath the low willow, with more sky at the water.
+      // Let the canopy mask shade the blades. Only tint the moister ground
+      // at the willow root.
       const distance = Math.hypot(p[0]-willow[0],p[1]-willow[1])
-      const sky = .29 + .26*THREE.MathUtils.smoothstep(distance,4,17)
-      cover.scatter(atHeight(p, .112+rise(p)), .34+scale*1.66, side > 0 ? sky : .45)
+      const moisture = .56 + .205*THREE.MathUtils.smoothstep(distance,4,17)
+      cover.scatter(atHeight(p, .112+rise(p)), .34+scale*1.66, moisture)
       if (scale > .22) tuft(p, random() * 6.28, scale*1.19, 5)
     }
   }

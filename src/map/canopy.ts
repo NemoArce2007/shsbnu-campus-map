@@ -106,7 +106,7 @@ function sprayGeometry() {
 }
 
 // Both planted areas share the same atlas and the same detail level.
-export function foliage() {
+export function foliage(cover: (p: THREE.Vector3, size: number) => void) {
   const geometry = sprayGeometry()
   const material = new THREE.MeshLambertMaterial({
     map: twigAtlas(), side: THREE.DoubleSide, vertexColors: true, alphaTest: .314, emissive: '#141811',
@@ -118,7 +118,7 @@ export function foliage() {
       THREE.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', `
         float facing = dot(geometryNormal, directLight.direction);
         float scatter = pow(max(0.,dot(-geometryViewDir, directLight.direction)), 3.);
-        float dotNL = max(0., facing) + max(0.,-facing)*(.23+.39*scatter);
+        float dotNL = .095 + .91*max(0., facing) + max(0.,-facing)*(.28+.39*scatter);
       `))
   }
   const bark = barkMaterial()
@@ -129,7 +129,7 @@ export function foliage() {
     geometry.setDrawRange(0, count)
     return true
   }
-  return { geometry, material, detail, bark }
+  return { geometry, material, detail, bark, cover }
 }
 
 export type Foliage = ReturnType<typeof foliage>
@@ -144,6 +144,7 @@ export function canopy(rise: (p: Point) => number, sprays: Foliage) {
   const leaf = new THREE.Object3D()
   function fan(origin: THREE.Vector3, direction: THREE.Vector3, size: number, breadth: number,
     angle: number, color: THREE.Color, light: number) {
+    sprays.cover(origin, size)
     leaf.position.copy(origin)
     leaf.quaternion.setFromUnitVectors(up, direction.normalize())
     leaf.rotateY(angle)

@@ -44,11 +44,13 @@ export function facadeReflection(scene: THREE.Scene) {
   scene.traverse(mesh => {
     if (!(mesh instanceof THREE.Mesh)) return
     for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-      if (mat.name === 'Glazing' || mat.name === 'Polished') surfaces.add(mat)
+      if (mat.name === 'Glazing' || mat.name === 'BoxueGlazing' || mat.name === 'Polished') surfaces.add(mat)
     }
   })
   for (const mat of surfaces) {
-    const glass = mat.name === 'Glazing'
+    const reflection = mat.name === 'BoxueGlazing'
+      ? 'sheen*.51 + vec3(.006,.009,.014) + diffuseColor.rgb*.14'
+      : mat.name === 'Glazing' ? 'sheen*.69 + vec3(.014,.021,.032)' : 'sheen*.24'
     mat.customProgramCacheKey = () => 'facade-' + mat.name
     mat.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, {
@@ -77,7 +79,7 @@ export function facadeReflection(scene: THREE.Scene) {
             sheen = mix(sheen, reflection, .68*sampleColor.a);
           }
         }
-        outgoingLight += ${glass ? 'sheen*.69 + vec3(.014,.021,.032)' : 'sheen*.24'};
+        outgoingLight += ${reflection};
         #include <opaque_fragment>
       `)
     }

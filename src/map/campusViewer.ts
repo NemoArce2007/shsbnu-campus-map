@@ -118,7 +118,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
 
-  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail, frameSun, rise } = createCampusScene(architecture)
+  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, canopyMask, updateDetail, frameSun, rise } = createCampusScene(architecture)
   const reflections = architecture ? facadeReflection(scene) : undefined
   const haze = new THREE.Fog('#dceafe', 26, 269)
   const viewProjection = new THREE.Matrix4()
@@ -565,6 +565,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
       canvas.removeEventListener('webglcontextlost', contextLost)
       disposeScene(scene)
       reflections?.dispose()
+      canopyMask.dispose()
       lake.dispose()
       renderer.dispose()
       canvas.remove()

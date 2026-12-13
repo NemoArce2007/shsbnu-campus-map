@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { gardenWater, waterLevel } from './gardenWater'
+import { gardenLight, shadeGround } from './gardenLight'
 import { gardenTerrain } from './gardenTerrain'
 import { gardenRocks } from './gardenRocks'
 import { landscapeMaterials } from './surfaces'
@@ -60,8 +61,6 @@ export function createCampusScene(architecture?: Architecture) {
   const boxes = new Map<Finish, BatchItem[]>()
   const landscape = landscapeMaterials()
   const terrain = gardenTerrain()
-  const sprays = foliage()
-  const plants = planting(map, landscape.shade.spot, terrain.rise, sprays)
   const ground = new Map<Finish, THREE.BufferGeometry[]>()
   const schoolBlue = '#0055a0'
   const selectedMaterial = new THREE.LineBasicMaterial({ color: schoolBlue, transparent: true, opacity: 0.9 })
@@ -85,6 +84,9 @@ export function createCampusScene(architecture?: Architecture) {
   sun.shadow.radius = 1.72
   scene.add(sun, sun.target)
   const sunlight = sun.position.clone()
+  const light = gardenLight(sunlight)
+  const sprays = foliage(light.cover)
+  const plants = planting(map, landscape.shade.spot, terrain.rise, sprays)
   // Reuse one shadow map. Narrow its frustum when a street-level view settles,
   // so a 10 cm window reveal no longer shares a texel with the whole facade.
   function frameSun(target: THREE.Vector3, extent: number) {
@@ -97,6 +99,7 @@ export function createCampusScene(architecture?: Architecture) {
     Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = .078 * radius / 163
+    sun.shadow.radius = Math.max(1.72, .122 * sun.shadow.mapSize.x / (2 * radius))
     sun.shadow.bias = -.00012 * radius / 163
     return true
   }
@@ -583,8 +586,8 @@ export function createCampusScene(architecture?: Architecture) {
   for (const [x,z,r,h,tint] of grove) {
     if (plantingSpace([x,z])) plants.gardenTree([x,z], r, h, tint)
   }
-  map.add(weepingWillow(willow, terrain.rise(willow), sprays.bark))
-  landscape.shade.spot(willow, 4.57)
+  map.add(weepingWillow(willow, terrain.rise(willow), sprays.bark, light.cover))
+  landscape.shade.spot(willow, 2.04)
   landscape.shade.spot(willow, .79)
   for (const [index, point] of ([[91, 643], [95, 603], [88, 545], [87, 491], [74, 433], [73, 389], [967, 143], [974, 170], [966, 205], [975, 367], [975, 413], [978, 455], [978, 493], [364, 698], [391, 705], [415, 708], [422, 681], [420, 648], [682, 652], [715, 637]] as Point[]).entries()) {
     tree(point, 0.68 + random() * 0.26, index % 3)
@@ -679,5 +682,33 @@ export function createCampusScene(architecture?: Architecture) {
   }
   plants.finish()
 
-  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail, frameSun, rise: terrain.rise }
+  const canopy = light.bake()
+  const receivers: THREE.Material[] = [groundCover, bank.material, lake.material]
+  for (const key of ['park', 'parkDark', 'golfFringe', 'golfTurf', 'footstep', 'shore'] as const) {
+    receivers.push(finish(key))
+  }
+  grass.traverse(mesh => {
+    if (mesh instanceof THREE.Mesh) receivers.push(mesh.material)
+  })
+  for (const mat of new Set(receivers)) shadeGround(mat, canopy)
+  shadeGround(finish('gardenPaving'), canopy, 2.27)
+
+  // The bridge shares paint with other Blender objects. Isolate it so the
+  // reflected skylight by the lake doesn't tint doors and signs elsewhere.
+  const bridgeFinishes = new Map<THREE.Material, THREE.Material>()
+  map.traverse(mesh => {
+    if (!(mesh instanceof THREE.Mesh) || !(mesh.material instanceof THREE.MeshStandardMaterial)) return
+    const location = mesh.userData.campus ?? mesh.parent?.userData.campus ?? mesh.userData.place
+    if (location !== 'bridge') return
+    const source = mesh.material
+    let local = bridgeFinishes.get(source)
+    if (!local) {
+      local = source.clone()
+      shadeGround(local, canopy, 2.6)
+      bridgeFinishes.set(source, local)
+    }
+    mesh.material = local
+  })
+
+  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, canopyMask: canopy.mask, updateDetail, frameSun, rise: terrain.rise }
 }

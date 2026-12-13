@@ -38,7 +38,8 @@ function willowLeaves() {
   }, undefined, 512)
 }
 
-export function weepingWillow(position: Point, rise: number, bark: THREE.MeshStandardMaterial) {
+export function weepingWillow(position: Point, rise: number, bark: THREE.MeshStandardMaterial,
+  cover: (p: THREE.Vector3, size: number) => void) {
   const random = seeded(267)
   const tree = new THREE.Group()
   tree.position.copy(atHeight(position, rise))
@@ -71,6 +72,8 @@ export function weepingWillow(position: Point, rise: number, bark: THREE.MeshSta
       const clearance = Math.cos(bearing) * reach < -1.3 ? 2.44 : 1.09
       const length = Math.min(top - clearance, 2.94 + 2.65 * random())
       const tip = offset(bearing, reach, top)
+      // Sample the hanging sprays below their supporting branch.
+      cover(offset(bearing, reach + .42, top - .31*length).add(tree.position), 1.68)
       boughs.limb(apex, tip, .031, .012)
       const width = .38 + random() * .46
       const right = offset(bearing + .4 + 2.4 * random(), width, 0)

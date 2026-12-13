@@ -61,6 +61,40 @@ def tile(name, width, height, albedo, relief=None):
     TILES[name] = (width, height, image(name, albedo), normal)
 
 
+def classroom_uv(index):
+    # Match the 4 x 4 atlas and leave a border for mip filtering.
+    row, col = divmod(index, 4)
+    return [((col+x)/4, (row+y)/4) for x,y in ((.035,.025),(.965,.025),(.965,.975),(.035,.975))]
+
+
+def classroom_glass():
+    """Rooms behind the glass. Exterior reflections are added by the viewer."""
+    y, x = np.mgrid[0:768,0:384]
+    room = (y//192)*4 + x//96
+    u, v = (x%96+.5)/96, (y%192+.5)/192
+    # Dark interiors, desaturated sky light, and light from the opposite wall.
+    light = np.choose(room%4, [.047,.15,.294,.455]) * (.83 + .27*v)
+    rear = (v>.31) & (v<.69) & ((u+.27*room) % .58 > .062)
+    light += rear * (.023 + .012*(room%3))
+    tint = light[:,:,None]*[.81,.90,.97]
+    # Rollers at different stops, including the weighted bar and its shadow.
+    stop = np.choose(np.clip(room-4,0,7), [.66,.49,.31,.19,.055,.08,.38,.56])
+    fabric = .525 + .018*np.cos(158*v) + .028*np.sin(15*u + room)
+    fabric *= 1 - .43*np.exp(-((v-stop)/.014)**2)
+    linen = np.where((room%2==0)[:,:,None], [1.,.86,.71], [.74,.81,.83])
+    roller = (room>=4) & (room<12) & (v>stop)
+    tint = np.where(roller[:,:,None], fabric[:,:,None]*linen, tint)
+    # Curtains drawn in from the jamb, with vertical folds and a soft edge.
+    fold = u + .036*np.sin(3.7*v+room) + .045*v
+    edge = np.choose(room%4, [.19,.41,.75,1.12])
+    pleat = .435+.092*np.cos(48*fold)+.058*np.cos(96*fold+v*2)
+    mix = (room>=12)*np.clip((edge-fold)*47, 0, 1)
+    tint += mix[:,:,None]*(pleat[:,:,None]*[1.,.91,.74]-tint)
+    reveal = .51+.49*np.clip((np.minimum(u,1-u)-.032)*10,0,1)
+    reveal *= (.31+.69*np.clip((.976-v)*3.8,0,1))*(.5+.5*np.clip(v*10,0,1))
+    tile('BoxueGlazing', 1, 1, tint*reveal[:,:,None])
+
+
 def palettes(plan):
     PAINT.update(plan['paint'])
     PAINT.update(studyBrick='#d48f7f', diningBrick='#b06f62', salmonBrick='#bd8375',
@@ -129,6 +163,7 @@ def palettes(plan):
     cloth = .36 + .19*np.sin(60*fold) + .095*np.sin(142*fold + v*3)
     tint = light[:,:,None]*[.79,.87,1.] + (blind+drape*cloth)[:,:,None]*[1.,.85,.70]
     tile('Glazing', 1, 1, tint * ao[:,:,None])
+    classroom_glass()
 
 
 @lru_cache(None)
@@ -180,7 +215,7 @@ def finish(name):
         return material(name, opacity=.29, rough=.19, metal=.24)
     if name == 'Polished':
         return material(name, rough=.22, metal=.21)
-    if name == 'Glazing':
+    if name in ('Glazing', 'BoxueGlazing'):
         return material(name, rough=.23, metal=.12)
     if name == 'Alloy':
         return material(name, rough=.4, metal=.33)

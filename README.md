@@ -28,9 +28,9 @@ npm run dev
 
 工程里的 `Site · Three.js` 用于对位和离线渲染，包含道路、场地、植被、水系和运动设施。网页仍由 Three.js 绘制这些部分，实时更新水波、倒影和国旗。调整这部分位置时，修改 `src/data` 或 `src/map` 中的相应数据后重新生成工程。楼高、窗洞进深、屋面构造和部分装饰按现有资料估算。
 
-中心花园的草坡和石阶由同一张高程网格生成。修改 `src/map/gardenTerrain.ts` 后，运行 `npm run model:check` 检查步道坡度、铺装路、池岸、练习区和景观底座，再从「走上石阶」和「走到桥头」查看踏石和树影。树木的分枝、叶簇和远近细节由 `src/map/canopy.ts` 控制。`bark.ts` 负责树干和树皮，`planting.ts` 与 `sward.ts` 负责贴着地形生长的草丛。
+中心花园的草坡和石阶由同一张高程网格生成。修改 `src/map/gardenTerrain.ts` 后，运行 `npm run model:check` 检查步道坡度、铺装路、池岸、练习区和景观底座，再从「走上石阶」和「走到桥头」查看踏石和树影。树木的分枝、叶簇和远近细节由 `src/map/canopy.ts` 控制。`bark.ts` 负责树干和树皮，`planting.ts` 与 `sward.ts` 负责贴着地形生长的草丛。`gardenLight.ts` 在场景创建时按枝叶位置计算阳光和天空光的遮挡，实时阴影补充树枝和叶隙的细节。
 
-砖墙和窗玻璃的基础贴图由 `tools/blender/materials.py` 生成。修改砖缝、窗洞或百叶后，需要重新生成 GLB。`src/map/naturalTextures.ts` 叠加草色和墙面风化纹理，`facadeReflection.ts` 在镜头停稳时为附近一面外墙计算倒影。可从花园看博学楼南立面，检查遮阳条是否挡窗，再转到翠湖桥头看林下草叶。
+砖墙和窗玻璃的基础贴图由 `tools/blender/materials.py` 生成。博学楼教室的左右窗格分别模拟透光、卷帘和布帘。窗帘开合按窗洞位置固定，仅作示意。修改砖缝、窗洞或百叶后，需要重新生成 GLB。`src/map/naturalTextures.ts` 叠加草色和墙面风化纹理，`facadeReflection.ts` 在镜头停稳时为附近一面外墙计算倒影。可从花园看博学楼南立面，检查遮阳条是否挡窗，再转到翠湖桥头看林下草叶。
 
 ### 怎样核对实景
 
