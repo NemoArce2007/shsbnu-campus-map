@@ -7,7 +7,8 @@ import { gardenRocks } from './gardenRocks'
 import { landscapeMaterials } from './surfaces'
 import { foliage } from './canopy'
 import { neighborhood } from './neighborhood'
-import { bridgeHedge, gardenGrass, planting } from './planting'
+import { bridgeHedge } from './bridgeHedge'
+import { gardenGrass, planting } from './planting'
 import { weepingWillow } from './willow'
 import { petrifiedWood } from './petrifiedWood'
 import { addPavilion } from './pavilion'
@@ -99,7 +100,7 @@ export function createCampusScene(architecture?: Architecture) {
     Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.normalBias = .078 * radius / 163
-    sun.shadow.radius = Math.max(1.72, .122 * sun.shadow.mapSize.x / (2 * radius))
+    sun.shadow.radius = Math.max(1.72, .16 * sun.shadow.mapSize.x / (2 * radius))
     sun.shadow.bias = -.00012 * radius / 163
     return true
   }
@@ -403,13 +404,13 @@ export function createCampusScene(architecture?: Architecture) {
   const willow: Point = [739.45, 302.75]
   const grass = gardenGrass(terrain.rise, willow)
   const hedge = bridgeHedge(terrain.rise)
-  map.add(bank, grass, hedge)
+  map.add(bank, grass, hedge.mesh)
   function updateDetail(pixelsPerMetre: number) {
     updateArchitecture(pixelsPerMetre)
     bank.visible = pixelsPerMetre >= 7
     grass.visible = pixelsPerMetre >= 22
-    hedge.visible = pixelsPerMetre >= 7
-    return sprays.detail(pixelsPerMetre)
+    const hedgeChanged = hedge.detail(pixelsPerMetre)
+    return sprays.detail(pixelsPerMetre) || hedgeChanged
   }
 
   const stepWidth = 0.85
@@ -628,8 +629,8 @@ export function createCampusScene(architecture?: Architecture) {
     if (plantingSpace(p)) plants.bush(p, height * .87, radius, height, 2)
   }
   // Leave the bridge approach clear between the willow and the western bank.
-  for (const [x, z, width, h] of [
-    [713,315,1.27,.53], [716,312,1.18,.61], [714,309,1.19,.53],
+  for (const [x, z, width, h, tint = 4] of [
+    [713,315,.99,.43,2], [716,312,.92,.51,2], [714,309,.99,.41,2],
     [703,315,1.25,.39], [699,309,1.43,.51], [690,310,1.22,.49], [685,307,1.3,.41],
     [698,301,1.33,.67], [691,300,1.6,.54], [735,313,.72,.25], [741,310,.76,.32],
     [753,352,1.03,.39], [764,352,1.25,.42], [758,351,.98,.39], [744,352,1.14,.47],
@@ -637,7 +638,7 @@ export function createCampusScene(architecture?: Architecture) {
     [609,317,1.03,.32], [634,322,.93,.44], [656,289,1.43,.76], [658,294,1.27,.57],
     [648,290,1.54,.52], [664,298,1.18,.51], [691,384,.89,.46], [710,395,1.2,.38],
   ]) {
-    if (plantingSpace([x, z])) plants.bush([x, z], h, width, h, 4)
+    if (plantingSpace([x, z])) plants.bush([x, z], h, width, h, tint)
   }
   // Upright shrubs at the gallery, on the paved strip outside the practice net.
   for (const p of [[827, 449], [833, 449], [839, 449]] as Point[]) plants.bush(p, 1.58, .62, 1.67, 2)
@@ -703,8 +704,8 @@ export function createCampusScene(architecture?: Architecture) {
     if (mesh instanceof THREE.Mesh) receivers.push(mesh.material)
   })
   for (const mat of new Set(receivers)) shadeGround(mat, canopy)
-  shadeGround(finish('gardenPaving'), canopy, 1.91)
-  shadeGround(hedge.material, canopy)
+  shadeGround(finish('gardenPaving'), canopy, { bounce: 1.86, skyCover: .89 })
+  shadeGround(hedge.mesh.material, canopy)
 
   // The bridge shares paint with other Blender objects. Isolate it so the
   // reflected skylight by the lake doesn't tint doors and signs elsewhere.
@@ -717,7 +718,8 @@ export function createCampusScene(architecture?: Architecture) {
     let local = bridgeFinishes.get(source)
     if (!local) {
       local = source.clone()
-      shadeGround(local, canopy, 2.12)
+      // Over water the bridge gets a wider patch of sky than the tree-lined approach.
+      shadeGround(local, canopy, { bounce: 1.14, skyCover: .43 })
       bridgeFinishes.set(source, local)
     }
     mesh.material = local

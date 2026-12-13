@@ -69,6 +69,11 @@ export function sward() {
     mat.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
         '#include <normal_fragment_begin>\n normal *= faceDirection;')
+        .replace('#include <map_fragment>', `
+          #include <map_fragment>
+          // A partially covered texel should still carry the colour of the grass tip.
+          diffuseColor.rgb /= mix(1., max(.39, diffuseColor.a), .64);
+        `)
     }
     const ground = new THREE.Mesh(geometry,mat)
     ground.name = '草被'

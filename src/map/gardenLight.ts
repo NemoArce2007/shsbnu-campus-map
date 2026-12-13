@@ -39,8 +39,17 @@ export function gardenLight(sun: THREE.Vector3) {
   function cover(point: THREE.Vector3, scale: number) {
     const { x, y, z } = point
     if (y < 1.25 || x < origin.x || z < origin.y || x > bounds.max.x || z > bounds.max.y) return
-    accumulate(x - slope.x*y, z - slope.y*y, scale * 1.12 + y*.09, 0, .214)
-    accumulate(x, z, scale * 1.65 + y*.44, 1, .078)
+    const sx = x - slope.x*y, sz = z - slope.y*y
+    // Two scales of sunlight. Each spray has a soft outer penumbra and
+    // smaller patches where the leaflets overlap. Both follow the sun.
+    const penumbra = scale*.93 + .077*y
+    accumulate(sx, sz, penumbra, 0, .128)
+    const phase = x*17.13 + y*7.32 + z*4.85
+    for (let i = 0; i < 9; i++) {
+      const a = phase + i*2.4, d = scale * (.17 + i*.104)
+      accumulate(sx + d*Math.cos(a), sz + d*Math.sin(a), scale*.148 + y*.013, 0, .63)
+    }
+    accumulate(x, z, scale * 1.72 + y*.48, 1, .087)
   }
 
   function bake(): CanopyMap {
@@ -67,7 +76,7 @@ export function gardenLight(sun: THREE.Vector3) {
   return { cover, bake }
 }
 
-export function shadeGround(mat: THREE.Material, light: CanopyMap, bounce = 1) {
+export function shadeGround(mat: THREE.Material, light: CanopyMap, { bounce = 1, skyCover = .82 } = {}) {
   const { mask, origin, span, slope } = light
   const compile = mat.onBeforeCompile
   const key = mat.customProgramCacheKey()
@@ -75,12 +84,14 @@ export function shadeGround(mat: THREE.Material, light: CanopyMap, bounce = 1) {
   mat.onBeforeCompile = function(shader, renderer) {
     compile.call(this, shader, renderer)
     shader.uniforms.groundBounce = { value: bounce }
+    shader.uniforms.skyCover = { value: skyCover }
     shader.uniforms.crownMap = { value: mask }
     shader.uniforms.groveBounds = { value: new THREE.Vector4(origin.x, origin.y, span.x, span.y) }
     shader.uniforms.sunSlope = { value: slope }
     shader.fragmentShader = `
       uniform sampler2D crownMap;
       uniform float groundBounce;
+      uniform float skyCover;
       uniform vec4 groveBounds;
       uniform vec2 sunSlope;
     ` + shader.fragmentShader.replace('#include <aomap_fragment>', `
@@ -89,14 +100,16 @@ export function shadeGround(mat: THREE.Material, light: CanopyMap, bounce = 1) {
       // Back-project along the sunlight so the penumbra follows raised banks.
       float canopy = texture2D(crownMap, grove - sunSlope * groundPoint.y / groveBounds.zw).r;
       float overhead = texture2D(crownMap, grove).g;
-      // Let real gaps in the shadow map reach the path and the water.
-      // The large overhead lobe modulates skylight more than direct light.
-      float shelter = max(canopy, .71 * overhead);
-      reflectedLight.directDiffuse *= 1. - .84 * shelter;
-      reflectedLight.directSpecular *= 1. - .83 * shelter;
-      reflectedLight.indirectDiffuse *= 1. - vec3(.41,.33,.22)*overhead;
-      // Pale paving and reflected light next to the water soften the shade.
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.067,.094,.119) * shelter * groundBounce;
+      // Narrow beams of direct light fall through openings. The larger
+      // sky term keeps shadows under branches from becoming hard cut-outs.
+      float sunGap = 1. - smoothstep(.15, .76, canopy);
+      float shelter = 1. - (1. - .67*canopy) * (1. - skyCover*overhead);
+      reflectedLight.directDiffuse *= 1. - .94*shelter;
+      reflectedLight.directSpecular *= 1. - .88*shelter;
+      reflectedLight.indirectDiffuse *= 1. - vec3(.33,.23,.15)*overhead;
+      vec3 bounce = vec3(.062,.092,.115)*shelter;
+      bounce += vec3(.055,.046,.023)*sunGap*overhead;
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * bounce * groundBounce;
       #include <aomap_fragment>
     `)
   }
