@@ -1,13 +1,16 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mapBounds, petrifiedWoodPosition, places, toWorld, type Place } from '../data/campus'
-import { createCampusScene } from './campusScene'
+import { createCampusScene, type Architecture } from './campusScene'
+import { disposeScene } from './blenderCampus'
 import { atHeight } from './geometry'
+export { loadArchitecture } from './blenderCampus'
 
 export type ViewMode = 'orbit' | 'plan'
 export type Layers = { labels: boolean; boundaries: boolean; context: boolean }
 
 interface ViewerOptions {
+  architecture?: Architecture
   viewport: HTMLDivElement
   labels: Map<string, HTMLButtonElement>
   needle: HTMLElement
@@ -33,19 +36,25 @@ const overhead = new THREE.Vector3(0, orbitDistance, 0.0279)
 const home = new THREE.Vector3(0.1, 3.4, 0)
 const mapMaxZoom = 10.8
 const perspectiveHalfAngle = Math.tan(THREE.MathUtils.degToRad(35 / 2))
-const exteriorViews = new Map(Object.entries({
-  gate: new THREE.Vector3(-1, 0.31, 0.24),
-  dorm: new THREE.Vector3(1, 0.55, 0.54),
-  canteen: new THREE.Vector3(0.58, 0.64, 1),
-  art: new THREE.Vector3(-0.85, 0.49, 0.48),
-  boxue: new THREE.Vector3(-0.25, 0.65, 1),
-  hall: new THREE.Vector3(0.82, 0.92, -1),
-  bridge: new THREE.Vector3(-1, 0.95, 0.48),
-}))
 const closeUpZoom = new Map([
   ['gate', 3.8], ['bridge', 4.7], ['petrified-wood', 9], ['table-tennis', 9], ['garden-golf', 5.8],
 ])
 const monumentViews = new Map(Object.entries({
+  // Frame each facade in metres so a tall phone still sees the ends of the building.
+  gate: { direction: new THREE.Vector3(-1, .34, .24), elevation: 2.25, halfHeight: 10, halfWidth: 21 },
+  dorm: { direction: new THREE.Vector3(1, .55, .54), elevation: 13, halfHeight: 34, halfWidth: 56 },
+  canteen: { direction: new THREE.Vector3(.58, .64, 1), elevation: 5.6, halfHeight: 25, halfWidth: 41 },
+  art: { direction: new THREE.Vector3(-1, .53, -.23), elevation: 7.2, halfHeight: 16, halfWidth: 19 },
+  boxue: { direction: new THREE.Vector3(-.25, .65, 1), elevation: 10, halfHeight: 31, halfWidth: 61 },
+  zhipu: { direction: new THREE.Vector3(-.28, .59, -1), elevation: 7, halfHeight: 21, halfWidth: 38 },
+  hall: { direction: new THREE.Vector3(.82, .92, -1), elevation: 8, halfHeight: 17, halfWidth: 21 },
+  auditorium: { direction: new THREE.Vector3(-.94, .62, .3), elevation: 7, halfHeight: 22, halfWidth: 27 },
+  innovation: { direction: new THREE.Vector3(.19, .55, -1), elevation: 7, halfHeight: 20, halfWidth: 36 },
+  science: { direction: new THREE.Vector3(-.21, .66, 1), elevation: 10.5, halfHeight: 24, halfWidth: 34 },
+  staff: { direction: new THREE.Vector3(.35, .67, 1), elevation: 8, halfHeight: 26, halfWidth: 44 },
+  observatory: { direction: new THREE.Vector3(-.43, .72, .84), elevation: 22.3, halfHeight: 6.6, halfWidth: 7.8, radius: 18 },
+  bridge: { direction: new THREE.Vector3(-1, .61, .26), elevation: .77, halfHeight: 4.25, halfWidth: 5.8, radius: 12.7 },
+  'garden-veranda': { direction: new THREE.Vector3(-.64, .77, -.91), elevation: 1.58, halfHeight: 5.3, halfWidth: 7.1, radius: 13.9 },
   pavilion: { direction: new THREE.Vector3(0.21, 0.34, -1), elevation: 2.17, halfHeight: 4.08, halfWidth: 4.87, radius: 6.96 },
   gym: { direction: new THREE.Vector3(-1, 0.68, 0.2), elevation: 5.25, zoom: 6.05 },
   garden: { direction: new THREE.Vector3(0.21, 0.88, 1), elevation: 1.2, zoom: 4.8 },
@@ -91,9 +100,10 @@ function frustumHeight(width: number, height: number, mode: ViewMode): number {
   return halfHeight * 2
 }
 
-export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel, onSelect, onUnavailable }: ViewerOptions) {
+export function mountCampusViewer({ architecture, viewport, labels, needle, scale, scaleLabel, onSelect, onUnavailable }: ViewerOptions) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.domElement.className = 'campus-canvas'
+  renderer.domElement.dataset.model = architecture ? 'blender' : 'procedural'
   renderer.domElement.tabIndex = 0
   renderer.domElement.setAttribute('aria-label', '交互式校园地图')
   renderer.setClearColor(0, 0)
@@ -105,7 +115,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
 
-  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail } = createCampusScene()
+  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail } = createCampusScene(architecture)
   const viewProjection = new THREE.Matrix4()
   const visibleArea = new THREE.Frustum()
   // Both views use the same pan, orbit and zoom controls for framing.
@@ -155,6 +165,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   let view: ViewMode = 'orbit'
   let layers: Layers = { labels: true, boundaries: false, context: true }
   let active: Place | undefined
+  let autoFrame = false
   let flight: Flight | undefined
   let frame = 0
   let animationTimer = 0
@@ -216,6 +227,8 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     labelSizes = new WeakMap()
     renderer.setSize(width, height, false)
     updateFrustum()
+    // Refit the selected facade on rotation, but leave a manual orbit or zoom alone.
+    if (active && autoFrame) focus(active, false)
     schedule()
   }
 
@@ -243,13 +256,16 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
 
   function focus(place: Place, animate = true): void {
     const monument = view === 'orbit' ? monumentViews.get(place.id) : undefined
+    autoFrame = Boolean(monument?.halfHeight)
     const elevation = view === 'plan' ? 0 : monument?.elevation ?? Math.max(2, place.height * 0.46)
     const zoom = monument?.halfHeight ? Math.min(camera.top / monument.halfHeight, camera.right / monument.halfWidth)
       : monument?.zoom ?? closeUpZoom.get(place.id) ?? (place.category === 'ground' ? 1.75 : 2.25)
-    const direction = view === 'orbit' ? monument?.direction ?? exteriorViews.get(place.id) : undefined
+    const direction = monument?.direction
     controls.maxZoom = Math.max(mapMaxZoom, zoom * 1.15)
     const target = atHeight(place.at, elevation)
     if (monument && place.id === 'pavilion') target.x += 0.8
+    if (monument && place.id === 'gate') target.z += 7.1
+    if (monument && place.id === 'art') target.x -= 4
     if (monument && place.id === 'gym') target.x -= 12.1
     move(target, zoom, animate, direction, monument?.radius ?? orbitDistance)
   }
@@ -311,7 +327,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
         const y = anchorY - dy
         if (Math.abs(projected.z) >= 1 || y < 36 || y > height - 23 || x < w / 2 + 8 || x > width - w / 2 - 8) return false
         if (x + w / 2 > width - (compact ? 61 : 69) && (y < 88 || y > height - 195)) return false
-        if (x - w / 2 < (compact ? 172 : 258) && y < (compact ? 76 : 100)) return false
+        if (viewport.dataset.detail !== 'true' && x - w / 2 < (compact ? 172 : 258) && y < (compact ? 76 : 100)) return false
         return focused || drawn.every((other) => {
           const separated = Math.abs(x - other.x) > (w + other.w) / 2 + 6 || Math.abs(y - other.y) > (compact ? 24 : 29)
           if (!separated) return false
@@ -364,6 +380,8 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     renderedCamera = view === 'orbit' ? perspectiveCamera : camera
     const animate = view === 'orbit' && !reducedMotion.matches && !document.hidden
     const density = renderer.domElement.height * camera.zoom / (2 * camera.top)
+    const detail = String(camera.zoom > 1.5)
+    if (viewport.dataset.detail !== detail) viewport.dataset.detail = detail
     updateDetail(density)
     viewProjection.multiplyMatrices(renderedCamera.projectionMatrix, renderedCamera.matrixWorldInverse)
     visibleArea.setFromProjectionMatrix(viewProjection)
@@ -427,6 +445,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
   }
 
   function cancelFlight(): void {
+    autoFrame = false
     flight = undefined
   }
 
@@ -480,11 +499,13 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
       schedule()
     },
     zoom(factor: number) {
+      autoFrame = false
       // A second tap during a flight must keep its destination and eye radius.
       if (flight) flight.toZoom = THREE.MathUtils.clamp(flight.toZoom * factor, controls.minZoom, controls.maxZoom)
       else move(controls.target.clone(), camera.zoom * factor)
     },
     home() {
+      autoFrame = false
       flight = undefined
       controls.maxZoom = mapMaxZoom
       controls.target.copy(home)
@@ -496,6 +517,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
     },
     dispose() {
       disposed = true
+      delete viewport.dataset.detail
       cancelAnimationFrame(frame)
       window.clearTimeout(animationTimer)
       document.removeEventListener('visibilitychange', schedule)
@@ -508,26 +530,7 @@ export function mountCampusViewer({ viewport, labels, needle, scale, scaleLabel,
       canvas.removeEventListener('lostpointercapture', cancelPointer)
       canvas.removeEventListener('pointermove', hover)
       canvas.removeEventListener('webglcontextlost', contextLost)
-      const geometries = new Set<THREE.BufferGeometry>()
-      const materials = new Set<THREE.Material>()
-      scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
-          geometries.add(object.geometry)
-          for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material)
-        }
-        if (object instanceof THREE.InstancedMesh) object.dispose()
-        if (object instanceof THREE.DirectionalLight) object.shadow.dispose()
-      })
-      geometries.forEach((geometry) => geometry.dispose())
-      const textures = new Set<THREE.Texture>()
-      materials.forEach((material) => {
-        if (material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial) {
-          if (material.map) textures.add(material.map)
-          if (material.aoMap) textures.add(material.aoMap)
-        }
-        material.dispose()
-      })
-      textures.forEach((texture) => texture.dispose())
+      disposeScene(scene)
       lake.dispose()
       renderer.dispose()
       canvas.remove()

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-const paint = {
+export const paint = {
   diningBrick: '#925b4d', studyBrick: '#b77d66', salmonBrick: '#a87264',
   staffBrick: '#b66d49', scienceBrick: '#bb886e',
   granite: '#9c9c98', redGranite: '#954e3e', cement: '#afb2b0', ivory: '#e2e3df',
@@ -184,6 +184,7 @@ export function createBuildingMaterials() {
       roughness: glazing.has(key) ? 0.32 : key === 'flashing' || key === 'polishedStone' || key === 'redGranite' ? 0.53 : 0.87,
       side: THREE.DoubleSide,
     })
+    material.name = key
     materials.set(key, material)
     return material
   }

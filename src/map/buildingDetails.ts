@@ -22,6 +22,14 @@ interface WindowStyle {
 type MassStyle = { wall: Finish; roof: Finish }
 type Box = { center: THREE.Vector3; width: number; height: number; depth: number; yaw: number }
 
+// Export the measured parts before they are flattened into draw batches.
+// Blender cuts the window openings into these same footprints in metres.
+export interface BuildingSchedule {
+  masses: { id: string; points: Point[]; top: number; bottom: number; style: MassStyle }[]
+  boxes: (Box & { id: string; key: Finish; detail: boolean })[]
+  windows: { id: string; wall: Wall; u: number; y: number; width: number; height: number; options: WindowStyle; offset: number }[]
+}
+
 export function wallFaces(points: Point[]): Wall[] {
   const ring = openRing(points)
   const area = ring.reduce((sum, [x, z], i) => {
@@ -44,7 +52,10 @@ export function createBuildings(
   group: THREE.Group,
   register: (mesh: THREE.Object3D, id: string) => void,
   highlight: (id: string, ring: Point[], height: number) => void,
+  schedule?: BuildingSchedule,
 ) {
+  let owner = ''
+  const section = (id: string) => { owner = id }
   const finish = createBuildingMaterials()
   const boxes = new Map<Finish, Box[]>()
   const fine = new Map<Finish, Box[]>()
@@ -52,18 +63,27 @@ export function createBuildings(
   group.add(closeDetails)
 
   function mass(points: Point[], top: number, bottom: number, style: MassStyle, id?: string): void {
+    if (schedule) {
+      schedule.masses.push({ id: id ?? owner, points: openRing(points), top, bottom, style })
+      return
+    }
     const mesh = solid(points, top - bottom, bottom, finish(style.roof), finish(style.wall))
     group.add(mesh)
     if (id) register(mesh, id)
   }
 
   function block(id: string, points: Point[], height: number, style: MassStyle): Wall[] {
+    section(id)
     mass(points, height, 0.071, style, id)
     highlight(id, points, height + 0.11)
     return wallFaces(points)
   }
 
   function box(center: THREE.Vector3, width: number, height: number, depth: number, key: Finish, yaw = 0, detail = false): void {
+    if (schedule) {
+      schedule.boxes.push({ id: owner, center, width, height, depth, key, yaw, detail })
+      return
+    }
     const batch = detail ? fine : boxes
     if (!batch.has(key)) batch.set(key, [])
     batch.get(key)!.push({ center, width, height, depth, yaw })
@@ -83,6 +103,10 @@ export function createBuildings(
   }
 
   function windowAt(wall: Wall, u: number, y: number, width: number, height: number, options: WindowStyle = {}, offset = 0): void {
+    if (schedule) {
+      schedule.windows.push({ id: owner, wall, u, y, width, height, options, offset })
+      return
+    }
     const { glass = 'glassBlue', frame = 'darkFrame', panes = 2, transom = false } = options
     const jamb = 0.091
     onWall(wall, u, y, width + jamb * 2, height + jamb * 2, 0.11, frame, 0.095 + offset)
@@ -222,10 +246,12 @@ export function createBuildings(
     )
     mark.position.copy(atHeight(mix(wall.start, wall.end, u), y)).addScaledVector(wall.outward, 0.024)
     mark.rotation.y = Math.atan2(wall.outward.x, wall.outward.z)
+    mark.name = owner
     group.add(mark)
   }
 
   function add(mesh: THREE.Object3D, id?: string): void {
+    mesh.name = id ?? owner
     mesh.receiveShadow = true
     mesh.castShadow = true
     group.add(mesh)
@@ -266,5 +292,5 @@ export function createBuildings(
     return closeDetails
   }
 
-  return { finish, block, boxAt, onWall, strip, windowAt, windows, glassDoors, canopy, steps, parapet, roofStep, hipRoof, plaque, add, finishBoxes }
+  return { finish, section, block, boxAt, onWall, strip, windowAt, windows, glassDoors, canopy, steps, parapet, roofStep, hipRoof, plaque, add, finishBoxes }
 }

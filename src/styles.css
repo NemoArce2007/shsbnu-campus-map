@@ -235,6 +235,10 @@ ul { padding: 0; list-style: none; }
 .campus-canvas.is-dragging { cursor: grabbing; }
 
 .map-viewport[data-map-status="unavailable"] .campus-canvas { visibility: hidden; }
+.map-viewport[data-detail="true"] .map-heading { visibility: hidden; }
+.map-viewport[data-detail="true"] .campus-canvas {
+  background: linear-gradient(#b7d6f0, #f3f8fb 43%, var(--map-paper));
+}
 
 .map-heading {
   pointer-events: none;

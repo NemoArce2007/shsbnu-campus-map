@@ -14,6 +14,7 @@ export function exteriorStairs(model: Model, gym: Wall, art: Wall) {
 }
 
 function staircase(model: Model, wall: Wall, id: 'gym' | 'art', upper: number, height: number) {
+  model.section(id)
   const brick = id === 'gym'
   const stairs = details()
   const steel = '#b6c1c0'

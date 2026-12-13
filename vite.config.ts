@@ -8,7 +8,10 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: 'three-core', test: /three\.core\.js$/ }],
+          groups: [
+            { name: 'three-core', test: /three\.core\.js$/ },
+            { name: 'gltf', test: /(?:GLTFLoader|meshopt_decoder\.module)\.js$/ },
+          ],
         },
       },
     },

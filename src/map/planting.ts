@@ -9,17 +9,35 @@ import type { Point } from '../data/campus'
 function leafSpray() {
   return canvasTexture((ctx, size) => {
     const random = seeded(219)
-    for (let i = 0; i < 185; i++) {
-      const a = random() * Math.PI * 2
-      const r = Math.sqrt(random()) * (0.37 + 0.07 * Math.cos(a * 5))
-      const tone = 135 + Math.round(random() * 84 + r * 69)
-      ctx.fillStyle = 'rgb(' + [tone, tone, tone - 14].join(',') + ')'
+    // Leaves grow in pairs along thin sprays. Keep a denser core at the branch base.
+    for (let i = 0; i < 35; i++) {
+      const a = i * 2.4
+      const reach = (.19 + random() * .24) * size
+      const bend = (random() - .5) * .57
+      ctx.save()
+      ctx.translate(size * .5, size * .5)
+      ctx.rotate(a)
       ctx.beginPath()
-      ctx.ellipse((0.5 + Math.sin(a) * r) * size, (0.5 + Math.cos(a) * r) * size,
-        3.1 + random() * 5, 3 + random() * 1.7, a * 2 + random(), 0, 2 * Math.PI)
-      ctx.fill()
+      ctx.moveTo(0, 0)
+      ctx.quadraticCurveTo(reach * .5, 0, reach, bend * reach)
+      ctx.lineWidth = 1.3
+      ctx.strokeStyle = '#83806c'
+      ctx.stroke()
+      for (let j = 1; j <= 11; j++) {
+        const t = j / 11
+        const side = j % 2 ? -1 : 1
+        const tone = Math.floor(133 + random() * 72 + t * 47)
+        const angle = .85 * side + bend * t * 2 + random() * .3
+        const radius = (0.023 + random() * .024) * size
+        ctx.beginPath()
+        ctx.fillStyle = 'rgb(' + [tone, tone, tone - 23].join(',') + ')'
+        ctx.ellipse(t * reach + radius * Math.cos(angle), bend * t * t * reach + radius * Math.sin(angle),
+          radius, radius * .47, angle, 0, 2 * Math.PI)
+        ctx.fill()
+      }
+      ctx.restore()
     }
-  }, undefined, 128)
+  }, undefined, 256)
 }
 
 function crown() {
@@ -33,16 +51,16 @@ function crown() {
   for (let i = 0; i < 12; i++) {
     const a = i * 2.4
     const y = (i + 0.5) / 12 * 1.62 - 0.72
-    const r = Math.sqrt(1 - y * y) * 0.63
-    const cluster = new THREE.Vector3(Math.cos(a) * r, y * 0.7, Math.sin(a) * r)
-    const radius = 0.4 + random() * 0.17
+    const r = Math.sqrt(1 - y * y) * (.61 + .105 * Math.sin(4 * a))
+    const cluster = new THREE.Vector3(Math.cos(a) * r, y * .72 + .075 * Math.cos(3 * a), Math.sin(a) * r)
+    const radius = 0.38 + random() * 0.21
     const interior = new THREE.IcosahedronGeometry(radius * 0.77)
     const vertices = interior.getAttribute('position')
     for (let j = 0; j < vertices.count; j++) {
       const normal = new THREE.Vector3().fromBufferAttribute(vertices, j).normalize()
       interior.getAttribute('normal').setXYZ(j, normal.x, normal.y, normal.z)
     }
-    core.part(interior.translate(...cluster.toArray()), y < 0 ? '#879179' : '#9fa98a')
+    core.part(interior.translate(...cluster.toArray()), y < 0 ? '#7d866f' : '#a0ac91')
     for (let j = 0; j < 10; j++) {
       const n = new THREE.Vector3().setFromSphericalCoords(1, Math.acos((j + 0.5) / 5 - 1), j * 2.4 + a)
       const center = cluster.clone().addScaledVector(n, radius * 0.8)
@@ -73,7 +91,7 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
   const foliage: { matrix: THREE.Matrix4; color: THREE.Color }[] = []
   const stems = details()
   const random = seeded(3724)
-  const palette = ['#679046', '#84a356', '#507d44', '#95ab44']
+  const palette = ['#5a884b', '#86a856', '#427247', '#96ad46']
   function lamp(p: Point) {
     const at = (h: number) => atHeight(p, h + rise(p))
     stems.rod(at(0.12), at(0.4), 0.13, '#877e6c', 0.095)
@@ -105,12 +123,19 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
     const height = (3.95 + random() * 1.14) * scale
     const radius = (1.95 + random() * 0.41) * scale
     const at = (y: number) => atHeight(p, y + rise(p))
+    const lean = new THREE.Vector3(.12 * Math.sin(p[0]), 0, .17 * Math.cos(p[1]))
+    const fork = at(height * .43).add(lean)
     stems.rod(at(0.025), at(0.97), 0.173 * scale, '#e5dfcd', 0.137 * scale)
-    stems.rod(at(0.97), at(height * 0.83), 0.137 * scale, '#6b513c', 0.086 * scale)
+    stems.rod(at(0.97), fork, 0.137 * scale, '#69533d', 0.101 * scale)
+    stems.rod(fork, at(height * 0.83), 0.112 * scale, '#635036', 0.062 * scale)
     for (let j = 0; j < 4; j++) {
       const a = j * 1.57 + random()
       const tip = at(height * 0.95).add(new THREE.Vector3(Math.cos(a) * radius * 0.62, 0, Math.sin(a) * radius * 0.62))
-      stems.rod(at(height * (0.42 + 0.05 * j)), tip, 0.086 * scale, '#6b513c', 0.032 * scale, 5)
+      const elbow = fork.clone().lerp(tip, .44).add(new THREE.Vector3(.22 * Math.cos(a), 0, .22 * Math.sin(a)))
+      stems.rod(fork, elbow, .084 * scale, '#6b513c', .061 * scale, 6)
+      stems.rod(elbow, tip, .064 * scale, '#624730', .024 * scale, 5)
+      stems.rod(elbow, tip.add(new THREE.Vector3(.63 * Math.sin(a), -.43, -.63 * Math.cos(a))),
+        .043 * scale, '#604b39', .016 * scale, 5)
     }
     bush(p, height, radius, radius * (1 + random() * 0.31), tint)
   }

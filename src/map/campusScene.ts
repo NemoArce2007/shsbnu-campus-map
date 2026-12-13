@@ -40,7 +40,13 @@ const colors = {
 type Finish = keyof typeof colors
 type BatchItem = { position: THREE.Vector3; size: THREE.Vector3; rotation: number }
 
-export function createCampusScene() {
+export type Architecture = (
+  parent: THREE.Group,
+  mark: (mesh: THREE.Object3D, id: string) => void,
+  highlight: (id: string, points: Point[], elevation: number) => void,
+) => (density: number) => void
+
+export function createCampusScene(architecture?: Architecture) {
   const scene = new THREE.Scene()
   const map = new THREE.Group()
   const context = new THREE.Group()
@@ -58,9 +64,9 @@ export function createCampusScene() {
 
   scene.add(map)
   map.add(context, boundaries)
-  scene.add(new THREE.HemisphereLight('#f8fbff', '#a7a68d', 1.64))
-  const sun = new THREE.DirectionalLight('#fff4e2', 2.06)
-  sun.position.set(-120, 220, 122)
+  scene.add(new THREE.HemisphereLight('#e6f2ff', '#dfccb6', 1.72))
+  const sun = new THREE.DirectionalLight('#fff0d6', 2.28)
+  sun.position.set(-147, 194, 121)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.left = -163
@@ -69,7 +75,7 @@ export function createCampusScene() {
   sun.shadow.camera.bottom = -149
   sun.shadow.camera.near = 37
   sun.shadow.camera.far = 460
-  sun.shadow.normalBias = 0.15
+  sun.shadow.normalBias = 0.097
   sun.shadow.bias = -0.00012
   sun.shadow.radius = 2.1
   scene.add(sun)
@@ -185,7 +191,16 @@ export function createCampusScene() {
   }
 
   for (const ring of [...unchangedBuildings.map(footprint), ...Object.values(southeastFootprints), longPavilionRing]) landscape.shade.ring(ring)
-  const buildingDetail = addCampusBuildings(map, mark, highlight)
+  function proceduralArchitecture() {
+    const buildings = addCampusBuildings(map, mark, highlight)
+    const pavilion = addPavilion(map, mark)
+    addBridge()
+    return (density: number) => {
+      buildings(density)
+      pavilion(density)
+    }
+  }
+  const updateArchitecture = architecture ? architecture(map, mark, highlight) : proceduralArchitecture()
 
   const equipment = sportsEquipment(map, mark)
   const turf = openRing(footprint(665145429))
@@ -331,8 +346,7 @@ export function createCampusScene() {
   const grass = gardenGrass(terrain.rise)
   map.add(bank, grass)
   function updateDetail(pixelsPerMetre: number) {
-    buildingDetail(pixelsPerMetre)
-    pavilionDetail(pixelsPerMetre)
+    updateArchitecture(pixelsPerMetre)
     bank.visible = pixelsPerMetre >= 7
     grass.visible = pixelsPerMetre >= 22
   }
@@ -360,52 +374,54 @@ export function createCampusScene() {
     }
   }
 
-  const [northLanding, southLanding] = bridgeLandings
-  const bridge = new THREE.Group()
-  bridge.position.copy(atHeight(northLanding, 0))
-  bridge.rotation.y = Math.atan2(northLanding[1] - southLanding[1], southLanding[0] - northLanding[0])
-  map.add(bridge)
-  const span = distance(northLanding, southLanding)
-  const bridgeWidth = 2.02
-  const archRise = 0.55
-  function archStrip(bottom: number, thickness: number, depth: number, offset: number, key: Finish): void {
-    const profile = new THREE.Shape()
-    profile.moveTo(0, bottom)
-    profile.quadraticCurveTo(span / 2, bottom + archRise * 2, span, bottom)
-    profile.lineTo(span, bottom + thickness)
-    profile.quadraticCurveTo(span / 2, bottom + thickness + archRise * 2, 0, bottom + thickness)
-    profile.closePath()
-    const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth, bevelEnabled: false, curveSegments: 20 }), finish(key))
-    mesh.position.z = offset - depth / 2
-    mesh.castShadow = mesh.receiveShadow = true
-    bridge.add(mesh)
-    mark(mesh, 'bridge')
-  }
-  archStrip(-0.09, 0.26, bridgeWidth, 0, 'bridgeDeck')
-  archStrip(0.171, 0.014, 1.41, 0, 'runner')
-  for (const edge of [-0.88, 0.88]) {
-    archStrip(0.16, 0.16, 0.27, edge, 'bridgeStone')
-    archStrip(0.68, 0.12, 0.20, edge, 'bridgeStone')
-    archStrip(0.8, 0.043, 0.235, edge, 'white')
-    archStrip(0.045, 0.049, 0.30, edge, 'bridgeStone')
-    for (let i = 0; i <= 16; i++) {
-      const u = i / 16
-      const pier = i % 4 === 0
-      const rise = 4 * archRise * u * (1 - u)
-      const width = pier ? 0.24 : 0.09
-      const post = bridge.localToWorld(new THREE.Vector3(span * u, rise + (pier ? 0.56 : 0.48), edge))
-      const size = new THREE.Vector3(width, pier ? 0.69 : 0.45, width)
-      instance(boxes, 'bridgeStone', post, size, bridge.rotation.y)
-      if (pier) {
-        for (const [y, w, h] of [[0.34, 0.29, 0.13], [0.87, 0.29, 0.09], [0.96, 0.20, 0.10], [1.03, 0.14, 0.05]]) {
-          const center = bridge.localToWorld(new THREE.Vector3(span * u, rise + y, edge))
-          instance(boxes, 'bridgeStone', center, new THREE.Vector3(w, h, w), bridge.rotation.y)
+  function addBridge() {
+    const [northLanding, southLanding] = bridgeLandings
+    const bridge = new THREE.Group()
+    bridge.position.copy(atHeight(northLanding, 0))
+    bridge.rotation.y = Math.atan2(northLanding[1] - southLanding[1], southLanding[0] - northLanding[0])
+    map.add(bridge)
+    const span = distance(northLanding, southLanding)
+    const bridgeWidth = 2.02
+    const archRise = 0.55
+    function archStrip(bottom: number, thickness: number, depth: number, offset: number, key: Finish): void {
+      const profile = new THREE.Shape()
+      profile.moveTo(0, bottom)
+      profile.quadraticCurveTo(span / 2, bottom + archRise * 2, span, bottom)
+      profile.lineTo(span, bottom + thickness)
+      profile.quadraticCurveTo(span / 2, bottom + thickness + archRise * 2, 0, bottom + thickness)
+      profile.closePath()
+      const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth, bevelEnabled: false, curveSegments: 20 }), finish(key))
+      mesh.position.z = offset - depth / 2
+      mesh.castShadow = mesh.receiveShadow = true
+      bridge.add(mesh)
+      mark(mesh, 'bridge')
+    }
+    archStrip(-0.09, 0.26, bridgeWidth, 0, 'bridgeDeck')
+    archStrip(0.171, 0.014, 1.41, 0, 'runner')
+    for (const edge of [-0.88, 0.88]) {
+      archStrip(0.16, 0.16, 0.27, edge, 'bridgeStone')
+      archStrip(0.68, 0.12, 0.20, edge, 'bridgeStone')
+      archStrip(0.8, 0.043, 0.235, edge, 'white')
+      archStrip(0.045, 0.049, 0.30, edge, 'bridgeStone')
+      for (let i = 0; i <= 16; i++) {
+        const u = i / 16
+        const pier = i % 4 === 0
+        const rise = 4 * archRise * u * (1 - u)
+        const width = pier ? 0.24 : 0.09
+        const post = bridge.localToWorld(new THREE.Vector3(span * u, rise + (pier ? 0.56 : 0.48), edge))
+        const size = new THREE.Vector3(width, pier ? 0.69 : 0.45, width)
+        instance(boxes, 'bridgeStone', post, size, bridge.rotation.y)
+        if (pier) {
+          for (const [y, w, h] of [[0.34, 0.29, 0.13], [0.87, 0.29, 0.09], [0.96, 0.20, 0.10], [1.03, 0.14, 0.05]]) {
+            const center = bridge.localToWorld(new THREE.Vector3(span * u, rise + y, edge))
+            instance(boxes, 'bridgeStone', center, new THREE.Vector3(w, h, w), bridge.rotation.y)
+          }
         }
       }
     }
   }
 
-  const pavilionDetail = addPavilion(map, mark)
+
   addGardenMonuments(map, mark)
   const wood = petrifiedWood()
   wood.position.copy(atHeight(petrifiedWoodPosition, 0.116))

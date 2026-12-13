@@ -6,3 +6,6 @@ dist/
 .env.*
 !.env.example
 *.local
+.blender-build/
+*.blend[0-9]*
+__pycache__/

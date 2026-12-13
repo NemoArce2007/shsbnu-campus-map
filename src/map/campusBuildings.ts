@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { campusFence, distanceToWorld, footprint, longPavilionRing, observatoryPosition, southeastFootprints, type Point } from '../data/campus'
 import { atHeight, distance, inset, mix, openRing, ribbon, surface } from './geometry'
-import { createBuildings, wallFaces } from './buildingDetails'
+import { createBuildings, wallFaces, type BuildingSchedule } from './buildingDetails'
 import { details } from './detailGeometry'
 import { exteriorDoors } from './entrances'
 import { exteriorStairs } from './exteriorStairs'
@@ -9,8 +9,8 @@ import { exteriorStairs } from './exteriorStairs'
 type RegisterBuilding = (mesh: THREE.Object3D, id: string) => void
 type HighlightBuilding = (id: string, ring: Point[], height: number) => void
 
-export function addCampusBuildings(group: THREE.Group, register: RegisterBuilding, highlight: HighlightBuilding) {
-  const model = createBuildings(group, register, highlight)
+export function addCampusBuildings(group: THREE.Group, register: RegisterBuilding, highlight: HighlightBuilding, schedule?: BuildingSchedule) {
+  const model = createBuildings(group, register, highlight, schedule)
   const { block, roofStep, strip, onWall, windowAt, windows, canopy, steps, parapet, finish } = model
   const doors = exteriorDoors(model)
 
@@ -374,6 +374,7 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
 
   exteriorStairs(model, gym[2], art[0])
 
+  model.section('garden-veranda')
   const [longSW, longNE, longEast, longWest] = longPavilionRing
   const alongRoof = Math.atan2(longSW[1] - longNE[1], longNE[0] - longSW[0])
   const length = distance(longSW, longNE)
@@ -402,8 +403,11 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   model.hipRoof(longPavilionRing, 2.76, 0.59, 'garden-veranda')
   highlight('garden-veranda', longPavilionRing, 0.29)
 
+  model.section('gate')
   addSchoolGate(model)
+  model.section('fence')
   const distantFence = addCampusFence(model)
+  distantFence.name = 'fence'
   const closeDetails = model.finishBoxes()
   group.add(distantFence)
   return (pixelsPerMetre: number) => {

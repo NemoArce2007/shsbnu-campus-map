@@ -29,10 +29,19 @@ export function CampusMap({ mode, selected, onSelect }: CampusMapProps) {
 
   useEffect(() => {
     let cancelled = false
+    const request = new AbortController()
     let instance: CampusViewer | undefined
-    import('./campusViewer').then(({ mountCampusViewer }) => {
-      if (cancelled || !viewport.current || !needle.current || !unit.current || !scale.current) return
+    let disposeUnattached: (() => void) | undefined
+    import('./campusViewer').then(async ({ mountCampusViewer, loadArchitecture }) => {
+      if (cancelled) return
+      const model = await loadArchitecture(request.signal)
+      if (cancelled || !viewport.current || !needle.current || !unit.current || !scale.current) {
+        model?.dispose()
+        return
+      }
+      disposeUnattached = model?.dispose
       instance = mountCampusViewer({
+        architecture: model?.create,
         viewport: viewport.current,
         labels: labels.current,
         needle: needle.current,
@@ -43,12 +52,14 @@ export function CampusMap({ mode, selected, onSelect }: CampusMapProps) {
           if (!cancelled) setStatus('unavailable')
         },
       })
+      disposeUnattached = undefined
       viewer.current = instance
       instance.setLayers(stateRef.current.layers)
       instance.setMode(stateRef.current.mode)
       instance.select(stateRef.current.selected)
       setStatus('ready')
     }).catch((error: unknown) => {
+      disposeUnattached?.()
       if (!cancelled) {
         console.error('Campus map renderer could not start', error)
         setStatus('unavailable')
@@ -56,6 +67,7 @@ export function CampusMap({ mode, selected, onSelect }: CampusMapProps) {
     })
     return () => {
       cancelled = true
+      request.abort()
       viewer.current = undefined
       instance?.dispose()
     }

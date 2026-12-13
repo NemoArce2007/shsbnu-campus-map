@@ -4,7 +4,7 @@
 <h1 align="center">北师大二附中高中本部 3D 校园地图</h1>
 <p align="center"><a href="https://shsbnu.yu3jia.top/">打开校园地图</a></p>
 
-以 Three.js / WebGL、React、TypeScript 与 Vite 构建的校园浏览器。覆盖北京市西城区新街口外大街 12 号高中本部。
+用 Blender 制作建筑和园林模型，通过 Three.js / WebGL 实时展示。地图使用 React、TypeScript 和 Vite，覆盖北京市西城区新街口外大街 12 号高中本部。
 
 ## 本地运行
 
@@ -16,6 +16,17 @@ npm run dev
 ```
 
 `npm run build` 执行 TypeScript 检查并生成 `dist/`，`npm run preview` 可本地预览生产构建。
+
+## 在 Blender 中编辑
+
+日常运行和部署直接读取仓库中的 [campus.glb](src/models/campus.glb)，无需安装 Blender。修改模型时使用 Blender 4.5 LTS，脚本会查找本机安装目录或命令行中的 `blender`，也可以把环境变量 `BLENDER` 指向可执行文件。
+
+1. 运行 `npm run model`。脚本从地图提取建筑轮廓、门窗和高程，在 Blender 中生成几何体与贴图，保存 `.blender-build/shsbnu-campus.blend` 并更新网页模型。**手工编辑前请把工程另存到构建目录以外**，再次运行此命令会重新生成文件。
+2. 打开另存的工程。北向是 +Y，单位为米。展开 `Campus · GLB`，按中文地名找到楼体、门窗和屋顶。保留对象上的 `campus`、`layer`、`pick` 和已有的 `outline` 自定义属性。新建部件时可复制同地点、同层级的对象，轮廓属性只留一份。
+3. 运行 `npm run model -- --from "我的校园.blend"`，把编辑后的建筑导回网页。脚本会先压缩、解码并核对点位与轮廓，通过后再替换 `src/models/campus.glb`。也可以单独运行 `npm run model:check`。
+4. 用 `npm run dev` 查看效果。提交改动时附上模型及对应的源文件或生成脚本，说明哪些尺寸有照片或测量依据。
+
+工程里的 `Site · Three.js` 用于对位和离线渲染，包含道路、场地、植被、水系和运动设施。网页仍由 Three.js 绘制这些部分，实时更新水波、倒影和国旗。调整这部分位置时，修改 `src/data` 或 `src/map` 中的相应数据后重新生成工程。楼高、窗洞进深、屋面构造和部分装饰按现有资料估算。
 
 ## 浏览地图
 
@@ -58,7 +69,7 @@ npm run dev
 - `src/data/campus.ts` 管理场景坐标、点位名称、别称和证据链接。食堂、学生宿舍、科创楼、科学楼等点位采用核对后的名称。校方及校友确认信息与 OSM 原始标签分开保存。
 - 中心花园的长亭、高尔夫练习区、水景、石阶和地标位置参考校友提供的校园平面图，部分楼内空间也据此整理。花园步道、科创楼与科学楼之间的铺装通道及两栋楼的局部轮廓经室外实测图核对。长亭按资料近似建模。[Metashape 室外实测图](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2)
 - `src/map/entrances.ts` 记录陈青阳学长平面图上的 22 组首层外门。另两处蓝框分别是质朴楼教学演示厅内门和博学楼与笃志会堂的连接门，见地点详情。图中门位按所在墙面定位，门宽、高度和离墙角的距离均为估算。外挂楼梯和操场分隔门单独建模。
-- `src/map/campusScene.ts` 生成地面和环境。`campusBuildings.ts` 逐栋建模并绘制校园外围的铁栏杆与矮墙，墙砖、板材和玻璃纹理由程序生成。
+- `src/map/campusScene.ts` 生成地面和环境。`tools/blender/` 读取 `campusBuildings.ts` 的布局，构建有进深的窗洞、屋顶和园林小品。`blenderCampus.ts` 加载带 Meshopt 压缩的 GLB，按缩放比例切换细节。模型下载或解码失败时，自动启用原有的程序建模。
 - 页眉用校方视觉形象识别手册 A1-06 的中英文简称横式标准组合，浏览器图标使用 A1-01 校徽。界面以 A2-01 标准蓝 `#0055A0` 为主，配合 A2-02 的深蓝 `#14326E` 和天蓝 `#46B9EB`。
 - 3D 模型和地点索引所需数据随应用提供。WebGL 不可用时可以查看平面核对图和地点索引。
 
