@@ -144,6 +144,8 @@ let shownView = 'orbit',
 function commitView() {
   shownFrame = frame
   shownView = view
+  const hash = orbit() ? '' : '#' + view
+  if (location.hash !== hash) history.replaceState(null, '', location.href.split('#')[0] + hash)
   $('angle').textContent = String(Math.round((360 * frame) / frameCount)).padStart(3, '0') + '°'
   updateControls()
 }
@@ -448,6 +450,13 @@ hero.onerror = () => {
 if (hero.complete && !hero.naturalWidth) hero.onerror()
 window.addEventListener('resize', fit)
 fit()
-hint()
-draw()
-for (const n of [1, frameCount - 1]) getImage(n).catch(() => {})
+// Links to a still never start the film. Only load known camera names.
+function openLinkedView() {
+  const key = location.hash.slice(1)
+  choose([...Object.keys(names), ...Object.keys(aerial), 'top'].includes(key) ? key : 'orbit')
+}
+window.addEventListener('hashchange', openLinkedView)
+openLinkedView()
+if (orbit()) {
+  for (const n of [1, frameCount - 1]) getImage(n).catch(() => {})
+}
