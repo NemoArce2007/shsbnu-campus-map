@@ -16,7 +16,7 @@ export function gardenWater(occlusion: THREE.Texture) {
   const clock = { value: 0 }
   const weight = { value: 0 }
   const material = new THREE.MeshStandardMaterial({
-    color: '#2e6961', roughness: 0.26, aoMap: occlusion,
+    color: '#234f48', roughness: 0.21, aoMap: occlusion,
   })
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
@@ -53,10 +53,10 @@ export function gardenWater(occlusion: THREE.Texture) {
       if (mirrorWeight > 0.0) {
         vec4 q = mirrorUV * vec4(p.x, -p.y, 0.0, 1.0);
         vec2 bend = (mat3(viewMatrix) * vec3(slope.x, 0., slope.y)).xy;
-        reflected = texture2D(mirrorImage, clamp(q.xy / q.w + bend * vec2(0.079, 0.185), 0.002, 0.998));
+        reflected = texture2D(mirrorImage, clamp(q.xy / q.w + bend * vec2(0.057, 0.127), 0.002, 0.998));
       }
       vec3 environment = mix(sky, reflected.rgb, reflected.a * mirrorWeight);
-      float fresnel = 0.13 + 0.65 * pow(1.0 - facing, 1.7);
+      float fresnel = 0.095 + 0.73 * pow(1.0 - facing, 1.62);
       float shimmer = pow(max(0., dot(normalize(vec2(0.45, 0.89)), slope) * 8.9), 6.0);
       outgoingLight = mix(outgoingLight, environment, fresnel);
       outgoingLight += vec3(0.44, 0.52, 0.49) * shimmer * fine * (0.45 + 0.55 * swell);

@@ -4,7 +4,10 @@ import { gardenWater, waterLevel } from './gardenWater'
 import { gardenTerrain } from './gardenTerrain'
 import { gardenRocks } from './gardenRocks'
 import { landscapeMaterials } from './surfaces'
+import { foliage } from './canopy'
+import { neighborhood } from './neighborhood'
 import { gardenGrass, planting } from './planting'
+import { weepingWillow } from './willow'
 import { petrifiedWood } from './petrifiedWood'
 import { addPavilion } from './pavilion'
 import { sportsEquipment } from './sportsEquipment'
@@ -26,13 +29,13 @@ function material(color: string, roughness = 0.84): THREE.MeshStandardMaterial {
 const colors = {
   slab: '#ddd4bd', slabWalls: '#bdb194', soil: '#e4d7bf', campus: '#dcd9cb',
   path: '#dcd7cc', plaza: '#f1d9cc', paver: '#e8b558', street: '#918f8a', avenue: '#82827e', line: '#e3dfcb', forecourt: '#b5b2a8',
-  contextRoof: '#c9c5b6', contextWall: '#d5caba',
+  contextRoof: '#87898a', contextWall: '#c6c2b9',
   white: '#eee8d8',
-  track: '#bc604f', trackEdge: '#ae5748', trackLine: '#f3dfc7', fieldLine: '#f1f0d5',
-  turf1: '#658c56', turf2: '#71995e', turfEdge: '#527848',
-  court: '#336fad', courtKey: '#51a9bc', badminton: '#629885',
-  park: '#94ae65', parkDark: '#88a65e', gardenPaving: '#d3cabb', golfFringe: '#6e9353', golfTurf: '#74ab55',
-  shore: '#99917c', runner: '#ad3d32',
+  track: '#b95446', trackEdge: '#bd5947', trackLine: '#f2d5b9', fieldLine: '#f6f3da',
+  turf1: '#628740', turf2: '#89a349',
+  court: '#24559c', courtKey: '#69aabd', badminton: '#629885',
+  park: '#7da759', parkDark: '#637e42', gardenPaving: '#c6c9c6', golfFringe: '#657d45', golfTurf: '#84a34c',
+  shore: '#807c6d', runner: '#ad3d32',
   bridgeStone: '#dbcebb', bridgeDeck: '#c3b09e',
   footstep: '#a0a3a1',
 }
@@ -40,7 +43,13 @@ const colors = {
 type Finish = keyof typeof colors
 type BatchItem = { position: THREE.Vector3; size: THREE.Vector3; rotation: number }
 
-export function createCampusScene() {
+export type Architecture = (
+  parent: THREE.Group,
+  mark: (mesh: THREE.Object3D, id: string) => void,
+  highlight: (id: string, points: Point[], elevation: number) => void,
+) => (density: number) => void
+
+export function createCampusScene(architecture?: Architecture) {
   const scene = new THREE.Scene()
   const map = new THREE.Group()
   const context = new THREE.Group()
@@ -51,16 +60,18 @@ export function createCampusScene() {
   const boxes = new Map<Finish, BatchItem[]>()
   const landscape = landscapeMaterials()
   const terrain = gardenTerrain()
-  const plants = planting(map, landscape.shade.spot, terrain.rise)
+  const sprays = foliage()
+  const plants = planting(map, landscape.shade.spot, terrain.rise, sprays)
   const ground = new Map<Finish, THREE.BufferGeometry[]>()
   const schoolBlue = '#0055a0'
   const selectedMaterial = new THREE.LineBasicMaterial({ color: schoolBlue, transparent: true, opacity: 0.9 })
 
   scene.add(map)
   map.add(context, boundaries)
-  scene.add(new THREE.HemisphereLight('#f8fbff', '#a7a68d', 1.64))
-  const sun = new THREE.DirectionalLight('#fff4e2', 2.06)
-  sun.position.set(-120, 220, 122)
+  scene.add(new THREE.HemisphereLight('#ccdeff', '#ddcbbc', 1.26))
+  const sun = new THREE.DirectionalLight('#fff1db', 3.07)
+  // Light the south facade and cast the gym's shadow toward the running lanes.
+  sun.position.set(113, 202, 151)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.left = -163
@@ -69,10 +80,26 @@ export function createCampusScene() {
   sun.shadow.camera.bottom = -149
   sun.shadow.camera.near = 37
   sun.shadow.camera.far = 460
-  sun.shadow.normalBias = 0.15
+  sun.shadow.normalBias = 0.078
   sun.shadow.bias = -0.00012
-  sun.shadow.radius = 2.1
-  scene.add(sun)
+  sun.shadow.radius = 1.35
+  scene.add(sun, sun.target)
+  const sunlight = sun.position.clone()
+  // Reuse one shadow map. Narrow its frustum when a street-level view settles,
+  // so a 10 cm window reveal no longer shares a texel with the whole facade.
+  function frameSun(target: THREE.Vector3, extent: number) {
+    const radius = extent < 14 ? 28 : extent < 40 ? 64 : 163
+    const local = radius < 163
+    if (radius === sun.shadow.camera.right && (!local || sun.target.position.distanceTo(target) < radius * .20)) return false
+    if (local) sun.target.position.copy(target)
+    else sun.target.position.set(0, 0, 0)
+    sun.position.copy(sunlight).add(sun.target.position)
+    Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = .078 * radius / 163
+    sun.shadow.bias = -.00012 * radius / 163
+    return true
+  }
 
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1500, 1500), new THREE.ShadowMaterial({ opacity: 0.19 }))
   shadow.rotation.x = -Math.PI / 2
@@ -176,16 +203,29 @@ export function createCampusScene() {
 
   const unchangedBuildings = [1474663061, 297127786, 665145004, 665144997, 665145000, 680030074, 1491379803]
   const built = new Set([...unchangedBuildings, 665145007, 665145010])
+  const surroundings = neighborhood(context, sprays)
   for (const way of ways) {
     if (!way.tags.building || built.has(way.id)) continue
     const points = clipPolygon(way.points, mapBounds)
     if (points.length < 3) continue
-    const height = way.tags.building === 'apartments' ? 6.7 : 3.5
+    const levels = Number(way.tags['building:levels']) || (way.tags.building === 'apartments' ? 4 : 1)
+    const height = levels * 3.14 + .42
     context.add(solid(points, height, 0.05, finish('contextRoof'), finish('contextWall')))
+    surroundings.building(points, height + .05, levels)
   }
+  surroundings.finish()
 
   for (const ring of [...unchangedBuildings.map(footprint), ...Object.values(southeastFootprints), longPavilionRing]) landscape.shade.ring(ring)
-  const buildingDetail = addCampusBuildings(map, mark, highlight)
+  function proceduralArchitecture() {
+    const buildings = addCampusBuildings(map, mark, highlight)
+    const pavilion = addPavilion(map, mark)
+    addBridge()
+    return (density: number) => {
+      buildings(density)
+      pavilion(density)
+    }
+  }
+  const updateArchitecture = architecture ? architecture(map, mark, highlight) : proceduralArchitecture()
 
   const equipment = sportsEquipment(map, mark)
   const turf = openRing(footprint(665145429))
@@ -215,26 +255,47 @@ export function createCampusScene() {
   ]
   sheet(trackApron, 0.114, 'trackEdge', 'track')
   sheet(oval(0.465, 0.238, 0.766, 0.21), 0.126, 'track', 'track')
-  stripe(oval(0.467, 0.238, 0.766, 0.211), 0.19, 0.165, 'trackLine')
   for (let lane = 0; lane <= 6; lane++) {
     const f = lane / 6
-    stripe(oval(0.35 + f * 0.103, 0.238, 0.766, 0.15 + f * 0.052), 0.17, 0.167, 'trackLine')
+    stripe(oval(0.35 + f * 0.103, 0.238, 0.766, 0.15 + f * 0.052), .092, .167, 'trackLine')
+    // The sprint lanes continue past the bends on the gym side.
+    const u = .85 + .103 * f
+    stripe([atField(u, .055), atField(u, .238)], .092, .168, 'trackLine')
+    stripe([atField(u, .766), atField(u, .937)], .092, .168, 'trackLine')
+    if (lane < 6) {
+      const start = .904 - .009 * lane
+      stripe([atField(u, start), atField(u + .103/6, start)], .094, .169, 'trackLine')
+    }
   }
-  sheet(oval(0.348, 0.238, 0.766, 0.149), 0.14, 'turfEdge', 'track')
+  for (const v of [.089,.159,.746,.919]) stripe([atField(.85,v), atField(.953,v)], .095, .171, 'trackLine')
+  // The green runs only up to the goal lines. The two D ends are rubber.
+  sheet(oval(.349, .238, .766, .149), .14, 'trackEdge', 'track')
   const football = (u: number, v: number): Point => atField(0.178 + u * 0.644, 0.22 + v * 0.555)
   for (let strip = 0; strip < 10; strip++) {
     const a = strip / 10
     const b = (strip + 1) / 10
     sheet([football(0, a), football(1, a), football(1, b), football(0, b)], 0.144, strip % 2 ? 'turf1' : 'turf2', 'track')
   }
-  const footballLine = (coordinates: Point[]) => stripe(coordinates.map(([x, z]) => football(x, z)), 0.2, 0.183, 'fieldLine')
+  const footballLine = (coordinates: Point[]) => stripe(coordinates.map(([x, z]) => football(x, z)), .125, 0.183, 'fieldLine')
   footballLine([[0.035, 0.025], [0.965, 0.025], [0.965, 0.975], [0.035, 0.975], [0.035, 0.025]])
   footballLine([[0.035, 0.5], [0.965, 0.5]])
-  stripe(circle(football(0.5, 0.5), 24), 0.2, 0.186, 'fieldLine')
+  stripe(circle(football(0.5, 0.5), 24), .125, 0.186, 'fieldLine')
   for (const end of [0.025, 0.975]) {
     const side = end < 0.5 ? 1 : -1
     footballLine([[0.2, end], [0.2, end + side * 0.18], [0.8, end + side * 0.18], [0.8, end]])
     footballLine([[0.365, end], [0.365, end + side * 0.068], [0.635, end + side * 0.068], [0.635, end]])
+    const spot = end + side * .124
+    sheet(circle(football(.5, spot), .92), .184, 'fieldLine')
+    footballLine(Array.from({ length: 21 }, (_, j) => {
+      const a = (j / 10 - 1) * .895
+      return [.5 + .16 * Math.sin(a), spot + side * .0895 * Math.cos(a)]
+    }))
+    for (const x of [.035, .965]) {
+      footballLine(Array.from({ length: 10 }, (_, j) => {
+        const a = Math.PI * j / 18
+        return [x + (x < .5 ? 1 : -1) * .033 * Math.cos(a), end + side * .018 * Math.sin(a)]
+      }))
+    }
     const center = football(0.5, end)
     const left = football(0.405, end)
     const right = football(0.595, end)
@@ -297,9 +358,12 @@ export function createCampusScene() {
   for (const { points, width } of gardenPaths) stripe(points, width, 0.137, 'gardenPaving')
   sheet(circle(gardenJunction, 7, 8), 0.138, 'gardenPaving')
 
-  const slopes = new THREE.Mesh(terrain.geometry, finish('parkDark'))
+  const groundCover = finish('parkDark').clone()
+  groundCover.vertexColors = true
+  const slopes = new THREE.Mesh(terrain.geometry, groundCover)
   slopes.receiveShadow = true
   map.add(slopes)
+  mark(slopes, 'garden')
   const rocks = gardenRocks()
   function waterBoundary(points: Point[]): Point[] {
     const curve = new THREE.CatmullRomCurve3(openRing(points).map(([x, z]) => new THREE.Vector3(x, 0, z)), true)
@@ -311,6 +375,10 @@ export function createCampusScene() {
       const a = edge[i]
       const b = edge[i + 1]
       const at = mix(a, b, 0.5)
+      // The water is a few centimetres above the lawn in the map's stack.
+      // Give the coping a solid edge when viewed from the approach to the bridge.
+      cuboid(at, .113, distance(a, b) + .04, .089, .38, 'shore',
+        Math.atan2(a[1] - b[1], b[0] - a[0]))
       // The channel continues below the bridge, with no coping across its ramps.
       if (at[0] > 722 && at[0] < 741 && at[1] > 313 && at[1] < 345) continue
       rocks.bank(a, b)
@@ -331,10 +399,10 @@ export function createCampusScene() {
   const grass = gardenGrass(terrain.rise)
   map.add(bank, grass)
   function updateDetail(pixelsPerMetre: number) {
-    buildingDetail(pixelsPerMetre)
-    pavilionDetail(pixelsPerMetre)
+    updateArchitecture(pixelsPerMetre)
     bank.visible = pixelsPerMetre >= 7
     grass.visible = pixelsPerMetre >= 22
+    return sprays.detail(pixelsPerMetre)
   }
 
   const stepWidth = 0.85
@@ -347,66 +415,84 @@ export function createCampusScene() {
       const yaw = Math.atan2(start[1] - end[1], end[0] - start[0])
       while (nextStep < traveled + length) {
         const at = mix(start, end, (nextStep - traveled) / length)
-        // Use the high edge of the grass, not a uniform stack of raised blocks.
-        const dx = Math.sin(yaw) * stepWidth * 0.5 / distanceToWorld(1)
-        const dz = Math.cos(yaw) * stepWidth * 0.5 / distanceToWorld(1)
-        const high = Math.max(terrain.rise(at), terrain.rise([at[0] + dx, at[1] + dz]), terrain.rise([at[0] - dx, at[1] - dz]))
-        const top = 0.16 + high
-        const bottom = Math.max(0.054, high - 0.26)
-        cuboid(at, (top + bottom) / 2, 0.42, top - bottom, stepWidth, 'footstep', yaw)
+        // Bed the treads into the local cross slope. On a bank a horizontal
+        // box would expose a tall concrete face along its downhill edge.
+        const stone = new THREE.BoxGeometry(.40, .12, stepWidth).rotateY(yaw)
+        const positions = stone.getAttribute('position')
+        const rise = terrain.rise(at)
+        const base = atHeight(at, .151 + rise)
+        let lift = 0
+        const heights: number[] = []
+        for (let n = 0; n < positions.count; n++) {
+          const x = positions.getX(n), z = positions.getZ(n)
+          const delta = terrain.rise([at[0] + x / distanceToWorld(1), at[1] + z / distanceToWorld(1)]) - rise
+          heights.push(delta)
+          lift = Math.max(lift, delta * .28)
+        }
+        for (let n = 0; n < positions.count; n++) {
+          positions.setY(n, positions.getY(n) > 0 ? lift + heights[n] * .72 : heights[n] - .11)
+        }
+        stone.computeVertexNormals()
+        stone.translate(base.x, base.y, base.z)
+        groundMesh(new THREE.Mesh(stone, finish('footstep')), 'footstep')
         nextStep += 0.825
       }
       traveled += length
     }
   }
 
-  const [northLanding, southLanding] = bridgeLandings
-  const bridge = new THREE.Group()
-  bridge.position.copy(atHeight(northLanding, 0))
-  bridge.rotation.y = Math.atan2(northLanding[1] - southLanding[1], southLanding[0] - northLanding[0])
-  map.add(bridge)
-  const span = distance(northLanding, southLanding)
-  const bridgeWidth = 2.02
-  const archRise = 0.55
-  function archStrip(bottom: number, thickness: number, depth: number, offset: number, key: Finish): void {
-    const profile = new THREE.Shape()
-    profile.moveTo(0, bottom)
-    profile.quadraticCurveTo(span / 2, bottom + archRise * 2, span, bottom)
-    profile.lineTo(span, bottom + thickness)
-    profile.quadraticCurveTo(span / 2, bottom + thickness + archRise * 2, 0, bottom + thickness)
-    profile.closePath()
-    const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth, bevelEnabled: false, curveSegments: 20 }), finish(key))
-    mesh.position.z = offset - depth / 2
-    mesh.castShadow = mesh.receiveShadow = true
-    bridge.add(mesh)
-    mark(mesh, 'bridge')
-  }
-  archStrip(-0.09, 0.26, bridgeWidth, 0, 'bridgeDeck')
-  archStrip(0.171, 0.014, 1.41, 0, 'runner')
-  for (const edge of [-0.88, 0.88]) {
-    archStrip(0.16, 0.16, 0.27, edge, 'bridgeStone')
-    archStrip(0.68, 0.12, 0.20, edge, 'bridgeStone')
-    archStrip(0.8, 0.043, 0.235, edge, 'white')
-    archStrip(0.045, 0.049, 0.30, edge, 'bridgeStone')
-    for (let i = 0; i <= 16; i++) {
-      const u = i / 16
-      const pier = i % 4 === 0
-      const rise = 4 * archRise * u * (1 - u)
-      const width = pier ? 0.24 : 0.09
-      const post = bridge.localToWorld(new THREE.Vector3(span * u, rise + (pier ? 0.56 : 0.48), edge))
-      const size = new THREE.Vector3(width, pier ? 0.69 : 0.45, width)
-      instance(boxes, 'bridgeStone', post, size, bridge.rotation.y)
-      if (pier) {
-        for (const [y, w, h] of [[0.34, 0.29, 0.13], [0.87, 0.29, 0.09], [0.96, 0.20, 0.10], [1.03, 0.14, 0.05]]) {
-          const center = bridge.localToWorld(new THREE.Vector3(span * u, rise + y, edge))
-          instance(boxes, 'bridgeStone', center, new THREE.Vector3(w, h, w), bridge.rotation.y)
+  function addBridge() {
+    const [northLanding, southLanding] = bridgeLandings
+    const bridge = new THREE.Group()
+    bridge.position.copy(atHeight(northLanding, 0))
+    bridge.rotation.y = Math.atan2(northLanding[1] - southLanding[1], southLanding[0] - northLanding[0])
+    map.add(bridge)
+    const span = distance(northLanding, southLanding)
+    const bridgeWidth = 2.02
+    const archRise = 0.55
+    function archStrip(bottom: number, thickness: number, depth: number, offset: number, key: Finish): void {
+      const profile = new THREE.Shape()
+      profile.moveTo(0, bottom)
+      profile.quadraticCurveTo(span / 2, bottom + archRise * 2, span, bottom)
+      profile.lineTo(span, bottom + thickness)
+      profile.quadraticCurveTo(span / 2, bottom + thickness + archRise * 2, 0, bottom + thickness)
+      profile.closePath()
+      const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth, bevelEnabled: false, curveSegments: 20 }), finish(key))
+      mesh.position.z = offset - depth / 2
+      mesh.castShadow = mesh.receiveShadow = true
+      bridge.add(mesh)
+      mark(mesh, 'bridge')
+    }
+    archStrip(-0.09, 0.26, bridgeWidth, 0, 'bridgeDeck')
+    archStrip(0.171, 0.014, 1.41, 0, 'runner')
+    for (const edge of [-0.88, 0.88]) {
+      archStrip(0.16, 0.16, 0.27, edge, 'bridgeStone')
+      archStrip(0.68, 0.12, 0.20, edge, 'bridgeStone')
+      archStrip(0.8, 0.043, 0.235, edge, 'white')
+      archStrip(0.045, 0.049, 0.30, edge, 'bridgeStone')
+      for (let i = 0; i <= 16; i++) {
+        const u = i / 16
+        const pier = i % 4 === 0
+        const rise = 4 * archRise * u * (1 - u)
+        const width = pier ? 0.24 : 0.09
+        const post = bridge.localToWorld(new THREE.Vector3(span * u, rise + (pier ? 0.56 : 0.48), edge))
+        const size = new THREE.Vector3(width, pier ? 0.69 : 0.45, width)
+        instance(boxes, 'bridgeStone', post, size, bridge.rotation.y)
+        if (pier) {
+          for (const [y, w, h] of [[0.34, 0.29, 0.13], [0.87, 0.29, 0.09], [0.96, 0.20, 0.10], [1.03, 0.14, 0.05]]) {
+            const center = bridge.localToWorld(new THREE.Vector3(span * u, rise + y, edge))
+            instance(boxes, 'bridgeStone', center, new THREE.Vector3(w, h, w), bridge.rotation.y)
+          }
         }
       }
     }
   }
 
-  const pavilionDetail = addPavilion(map, mark)
+
   addGardenMonuments(map, mark)
+  for (const dx of [-5, 0, 5]) {
+    landscape.shade.spot([mottoStonePosition[0] + dx, mottoStonePosition[1] - .12 * dx], 1.29)
+  }
   const wood = petrifiedWood()
   wood.position.copy(atHeight(petrifiedWoodPosition, 0.116))
   // The marker is on local +Z. Turn it toward the south facade of 博学楼.
@@ -461,16 +547,42 @@ export function createCampusScene() {
     for (let i = 0; i <= count; i++) {
       const at = mix(a, b, i / count)
       if (!plantingSpace(at)) continue
-      plants.tree(at, 0.92 + random() * 0.27, i % 3)
+      plants.tree(at, 1.26 + random() * 0.54, i % 3, true)
       plants.planter(at)
     }
   }
-  const gardenTrees: Point[] = [
-    [582, 291], [610, 288], [641, 283], [678, 288], [701, 302], [792, 283], [804, 307], [807, 346],
-    [766, 363], [788, 358], [713, 490], [686, 486], [661, 485], [599, 504], [590, 463], [590, 426],
-    [595, 378], [598, 348], [621, 360], [635, 383], [681, 366], [714, 394], [704, 408], [681, 465], [699, 452],
+  // Crown groups are a visual study of the garden and PR #12's simulated
+  // aerials. Positions are approximate. Trunks must still pass the site checks.
+  const grove: [number, number, number, number, number][] = [
+    // 北缘，给伯仲硅木、校训石和入亭一面留出空地。
+    [611,282,3.67,7.75,4], [632,283,2.86,5.17,5], [649,280,2.12,4.5,9],
+    [698,284,3.32,9.3,4], [712,307,3.22,7.56,9],
+    // 西岸，林下露出蜿蜒的学子履印和水道。
+    [580,310,3.99,8.27,4], [597,321,3.18,6.11,5], [583,341,4.03,8.76,9],
+    [596,356,2.02,5.26,7], [585,374,4.24,7.62,4], [604,381,2.51,5.36,6],
+    [639,378,2.75,4.76,9], [638,325,1.63,3.82,5],
+    // 南侧林带随长亭后方的草坡展开。
+    [588,413,3.77,6.18,6], [612,419,2.5,5.63,5], [583,438,3.72,6.1,5],
+    [604,445,4.14,6.86,4], [632,442,2.29,4.35,6], [592,465,3.26,5.2,9],
+    [613,462,2.04,4.78,5], [592,504,3.08,5.78,6], [613,503,2.41,4.9,4],
+    [649,495,3.49,6.51,4], [669,476,3.23,5.79,9], [686,497,4.22,6.92,4],
+    [693,469,3.76,5.82,6], [711,486,3.44,7.1,9], [714,451,2.56,4.67,7],
+    [682,456,1.78,4.37,4], [703,406,3.03,6.2,5], [714,388,2.65,5.2,4],
+    // 留出湖心、桥头与练习场的开口。
+    [790,280,3.42,9.53,4], [798,301,3.34,6.58,5], [799,328,1.84,5.77,7],
+    [785,364,3.17,5.56,5], [758,363,3.06,7.87,4],
+    [745,355,2.62,4.86,6], [782,293,1.49,3.12,8],
+    // 石阶内弯保留小树，较高的树冠落在两处草坡上。
+    [685,302,1.68,4.5,7], [643,321,1.86,3.76,5], [677,377,2.04,4.89,4],
+    [665,412,3.69,6.26,9], [637,418,3.22,5.15,5],
+    [587,389,2.27,4.57,4], [602,426,1.67,4.58,7],
   ]
-  for (const [index, point] of gardenTrees.entries()) tree(point, 0.85 + random() * 0.42, index % 3)
+  for (const [x,z,r,h,tint] of grove) {
+    if (plantingSpace([x,z])) plants.gardenTree([x,z], r, h, tint)
+  }
+  const willow: Point = [740, 305]
+  map.add(weepingWillow(willow, terrain.rise(willow)))
+  landscape.shade.spot(willow, 3.18)
   for (const [index, point] of ([[91, 643], [95, 603], [88, 545], [87, 491], [74, 433], [73, 389], [967, 143], [974, 170], [966, 205], [975, 367], [975, 413], [978, 455], [978, 493], [364, 698], [391, 705], [415, 708], [422, 681], [420, 648], [682, 652], [715, 637]] as Point[]).entries()) {
     tree(point, 0.68 + random() * 0.26, index % 3)
   }
@@ -486,7 +598,39 @@ export function createCampusScene() {
     plants.bush([x, z], 0.57, 0.75, 0.62, 3)
   }
   for (const [x, z] of [[743, 280], [747, 284], [755, 286], [763, 285], [770, 281]]) {
-    plants.bush([x, z], 1.08, 1.22, 1.39, 2)
+    plants.bush([x, z], 1.25, 1.27, 1.53, 2)
+  }
+  // Layer the edges of the lawn. Keep the porch, inscriptions and stream open.
+  for (const [x, z, radius, height] of [
+    [745, 290, 1.8, 2.6], [767, 286, 1.65, 2.33], [777, 286, 1.7, 2.34],
+    [754, 291, 1.2, 1.9], [760, 291, 1.6, 2.4], [794, 293, 1.8, 2.2],
+    [713, 310, 1.8, .84], [703, 301, 1.6, .76], [641, 287, 1.8, .91],
+    [810, 330, 1.15, 3.1], [804, 349, 1.1, 2.9], [791, 356, 1.3, 3.1],
+  ]) {
+    const p: Point = [x, z]
+    if (plantingSpace(p)) plants.bush(p, height * .87, radius, height, 2)
+  }
+  // Leave the bridge approach clear between the willow and the western bank.
+  for (const [x, z, width, h] of [
+    [713,315,1.24,.57], [716,312,1.29,.59], [715,307,1.11,.52], [714,303,.89,.39],
+    [703,315,1.25,.39], [699,309,1.43,.51], [690,310,1.22,.49], [685,307,1.3,.41],
+    [698,301,1.33,.67], [691,300,1.6,.54], [735,313,.72,.25], [741,310,.76,.32],
+    [753,352,1.03,.34], [764,352,1.25,.42], [758,351,.98,.37], [744,352,1.14,.47],
+    [609,317,1.03,.32], [634,322,.93,.44], [656,289,1.43,.76], [658,294,1.27,.57],
+    [648,290,1.54,.52], [664,298,1.18,.51], [691,384,.89,.46], [710,395,1.2,.38],
+  ]) {
+    if (plantingSpace([x, z])) plants.bush([x, z], h, width, h, 4)
+  }
+  // Upright shrubs at the gallery, on the paved strip outside the practice net.
+  for (const p of [[827, 449], [833, 449], [839, 449]] as Point[]) plants.bush(p, 1.58, .62, 1.67, 2)
+  for (const [x,z] of [
+    [601, 358], [633, 388], [648, 369], [785, 348], [790, 310], [743, 292], [771, 280], [779, 271],
+    [593, 318], [601, 311], [629, 324], [683, 379], [635, 417], [652, 413], [604, 459], [695, 311],
+  ]) {
+    for (let i = 0; i < 6; i++) {
+      const p: Point = [x + 4.5 * Math.sin(i), z + 3.2 * Math.cos(i)]
+      if (plantingSpace(p)) plants.bush(p, .39, .54 + .19 * random(), .38 + .23 * random(), i % 3 ? 0 : 1)
+    }
   }
   landscape.shade.spot([772, 271], 0.95)
 
@@ -532,5 +676,5 @@ export function createCampusScene() {
   }
   plants.finish()
 
-  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail }
+  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail, frameSun, rise: terrain.rise }
 }

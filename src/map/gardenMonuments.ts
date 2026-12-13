@@ -84,8 +84,10 @@ function createMottoStone() {
     const broadVein = Math.exp(-((warp + 0.54) ** 2) / 0.054)
     const seams = THREE.MathUtils.smoothstep(Math.sin(warp * 13.8 + y * 1.25), 0.67, 1)
     const shoulder = 0.061 * Math.exp(-((x + 0.65) ** 2) / 0.55)
+    // Bed the underside into the lawn without lowering the carved face.
+    const bedding = .19 * (1 - THREE.MathUtils.smoothstep(y, .16, .49))
     vertices.setXYZ(i, x + weathering * 0.061,
-      Math.max(-0.025, y + weathering * 0.084 + roughness * 0.019 + shoulder - 0.028 * Math.cos(x * 4.9)),
+      Math.max(-0.025, y + weathering * 0.084 + roughness * 0.019 + shoulder - 0.028 * Math.cos(x * 4.9) - bedding),
       z + weathering * 0.084 + roughness * 0.019)
     color.copy(granite).lerp(sandstone, THREE.MathUtils.clamp(0.45 + weathering * 0.55 + roughness * 0.52, 0, 1))
     color.lerp(paleVein, THREE.MathUtils.clamp(broadVein * 0.68 + seams * (0.22 + weathering * 0.22), 0, 1))

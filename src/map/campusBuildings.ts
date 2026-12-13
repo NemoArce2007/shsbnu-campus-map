@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { campusFence, distanceToWorld, footprint, longPavilionRing, observatoryPosition, southeastFootprints, type Point } from '../data/campus'
 import { atHeight, distance, inset, mix, openRing, ribbon, surface } from './geometry'
-import { createBuildings, wallFaces } from './buildingDetails'
+import { createBuildings, wallFaces, type BuildingSchedule } from './buildingDetails'
 import { details } from './detailGeometry'
 import { exteriorDoors } from './entrances'
 import { exteriorStairs } from './exteriorStairs'
@@ -9,8 +9,8 @@ import { exteriorStairs } from './exteriorStairs'
 type RegisterBuilding = (mesh: THREE.Object3D, id: string) => void
 type HighlightBuilding = (id: string, ring: Point[], height: number) => void
 
-export function addCampusBuildings(group: THREE.Group, register: RegisterBuilding, highlight: HighlightBuilding) {
-  const model = createBuildings(group, register, highlight)
+export function addCampusBuildings(group: THREE.Group, register: RegisterBuilding, highlight: HighlightBuilding, schedule?: BuildingSchedule) {
+  const model = createBuildings(group, register, highlight, schedule)
   const { block, roofStep, strip, onWall, windowAt, windows, canopy, steps, parapet, finish } = model
   const doors = exteriorDoors(model)
 
@@ -181,6 +181,8 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   for (const faceIndex of [0, 1, 2, 4, 5] as const) {
     const wall = boxue[faceIndex]
     const openings = doors(wall, entries[faceIndex], [0.72, 1.30])
+    // The square side has a full-height curtain wall, built in Blender.
+    if (schedule && wall === westWall) continue
     windows(wall, {
       interval: faceIndex === 5 ? 3.94 : 3.45, levels: [5.25, 8.36, 11.47, 14.58, 17.69, 19.88], width: 2.12, height: 1.73,
       style: { glass: 'glassReflect', frame: 'whiteFrame', panes: 2, transom: true, louvers: wall === boxueFront },
@@ -214,6 +216,7 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   // The 方正广场 entrance has a flat metal canopy stayed back to the two posts.
   const westCanopyDepth = 3.20
   const canopyUnderside = 3.42
+  if (schedule) model.plaque(westWall, 0.224, 15.35, '博学楼', 1.79, '#635951', true, 1.075)
   onWall(westWall, westEntrance, 3.34, 5.68, 0.17, 0.33, 'graphite', 0.15)
   steps(westWall, westEntrance, 6.60, 2.12, 3)
   onWall(westWall, westEntrance, 0.104, 5.6, 0.023, 0.94, 'brickRed', 2.88)
@@ -358,7 +361,7 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   const art = block('art', artsRing, 15.62, { wall: 'lightPanel', roof: 'foliageRoof' })
   roofStep(inset(artsRing, 0.995), 15.91, 15.62, 'lightPanel', 'ivory', 'art')
   roofStep(inset(artsRing, 0.91), 15.947, 15.91, 'foliageRoof', 'foliageRoof', 'art')
-  model.plaque(art[0], 0.5, 11.65, '艺术宫', 1.0, '#278368', true)
+  model.plaque(art[0], 0.17, 12.8, '艺术宫', 1.22, '#228768', true)
   const artGallery: Point[] = [[824, 453], [850, 453], [854, 487], [827, 491]]
   roofStep(artGallery, 7.45, 0.08, 'metalDeck', 'lightPanel', 'art')
   for (const face of wallFaces(artGallery).filter((_, i) => i !== 1)) {
@@ -374,6 +377,7 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
 
   exteriorStairs(model, gym[2], art[0])
 
+  model.section('garden-veranda')
   const [longSW, longNE, longEast, longWest] = longPavilionRing
   const alongRoof = Math.atan2(longSW[1] - longNE[1], longNE[0] - longSW[0])
   const length = distance(longSW, longNE)
@@ -402,8 +406,11 @@ export function addCampusBuildings(group: THREE.Group, register: RegisterBuildin
   model.hipRoof(longPavilionRing, 2.76, 0.59, 'garden-veranda')
   highlight('garden-veranda', longPavilionRing, 0.29)
 
-  addSchoolGate(model)
+  model.section('gate')
+  addSchoolGate(model, !!schedule)
+  model.section('fence')
   const distantFence = addCampusFence(model)
+  distantFence.name = 'fence'
   const closeDetails = model.finishBoxes()
   group.add(distantFence)
   return (pixelsPerMetre: number) => {
@@ -433,13 +440,16 @@ function addGymStage(model: Model, wall: ReturnType<typeof wallFaces>[number]) {
   for (const side of [faces[0], faces[1], faces[3]]) {
     strip(side, 9.56, 0.2, 'gardenConcrete', 0, 1, 0.28)
     strip(side, 9.31, 0.085, 'gardenConcrete')
-    strip(side, 7.16, 0.16, 'gardenConcrete')
+    if (side !== faces[0]) strip(side, 7.16, 0.16, 'gardenConcrete')
     strip(side, 5.49, 0.13, 'gardenConcrete')
   }
   // The pale courses turn down in groups of three beneath the eight windows.
   for (let i = 0; i < 8; i++) {
     const u = (i + 0.5) / 8
     windowAt(faces[0], u, 7.42, 1.94, 1.93, { frame: 'gardenConcrete', glass: 'glassDark', panes: 1 })
+    const half = 1.04 / faces[0].length
+    strip(faces[0], 7.16, 0.17, 'gardenConcrete', i / 8, u - half)
+    strip(faces[0], 7.16, 0.17, 'gardenConcrete', u + half, (i + 1) / 8)
     for (let j = -4; j <= 4; j++) {
       onWall(faces[0], u + j * 0.194 / faces[0].length, 7.42, 0.031, 1.93, 0.038, 'steelLouver', 0.22, true)
     }
@@ -558,7 +568,7 @@ function addCampusFence(model: Model) {
     new THREE.MeshBasicMaterial({ color: '#444e54', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }))
 }
 
-function addSchoolGate(model: Model): void {
+function addSchoolGate(model: Model, foldingGate: boolean): void {
   const point = (east: number, south: number): Point => [54 + east + south * 0.06, 153 + south - east * 0.06]
   const base = (west: number, north: number, east: number, south: number) => [
     point(west, north), point(east, north), point(east, south), point(west, south),
@@ -602,13 +612,15 @@ function addSchoolGate(model: Model): void {
   }
   const sideRail = wallFaces(base(1.2, 18.75, 3, 28))[3]
   railing(sideRail, 0.27, 1.83, 'charcoal', 0.14)
-  const gateRail = wallFaces(base(1, -17, 2.45, 13))[3]
-  railing(gateRail, 0.24, 1.79, 'charcoal', 0.19)
-  for (const u of [0.02, 0.5, 0.98]) {
-    model.onWall(gateRail, u, 1.02, 0.18, 1.86, 0.19, 'soot', 0.075)
-    model.onWall(gateRail, u, 1.98, 0.24, 0.073, 0.24, 'graphite', 0.075)
+  if (!foldingGate) {
+    const gateRail = wallFaces(base(1, -17, 2.45, 13))[3]
+    railing(gateRail, 0.24, 1.79, 'charcoal', 0.19)
+    for (const u of [0.02, 0.5, 0.98]) {
+      model.onWall(gateRail, u, 1.02, 0.18, 1.86, 0.19, 'soot', 0.075)
+      model.onWall(gateRail, u, 1.98, 0.24, 0.073, 0.24, 'graphite', 0.075)
+    }
+    for (const y of [0.43, 1.61]) model.strip(gateRail, y, 0.065, 'charcoal', 0, 1, 0.093, 0.085)
   }
-  for (const y of [0.43, 1.61]) model.strip(gateRail, y, 0.065, 'charcoal', 0, 1, 0.093, 0.085)
 
   // Continue the pale fence visible beyond the stone sign, including its return to the dorm.
   const fenceBase = base(2.75, 70.2, 5.25, 127.7)

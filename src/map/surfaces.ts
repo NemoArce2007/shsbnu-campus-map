@@ -93,15 +93,42 @@ export function landscapeMaterials() {
   }
   const square = paving(true)
   const stone = paving(false)
-  const gardenTiles = stone.clone()
-  gardenTiles.repeat.set(1 / 1.38, 1 / 1.38)
-  gardenTiles.needsUpdate = true
+  // Narrow, staggered stone courses leading to the bridge.
+  const gardenTiles = canvasTexture((ctx, size) => {
+    ctx.fillStyle = '#7a8288'
+    ctx.fillRect(0, 0, size, size)
+    const w = size / 6, h = size / 12
+    for (let j = 0; j < 12; j++) {
+      for (let i = -1; i < 6; i++) {
+        const tone = 234 + Math.round(21 * random())
+        ctx.fillStyle = `rgb(${tone-4},${tone-2},${tone})`
+        ctx.fillRect((i + (j % 2) * .5) * w + .8, j*h + .8, w - 1, h - 1)
+      }
+    }
+    grain(ctx, size, .9)
+  }, [2.32, 2.32], 512)
+  gardenTiles.rotation = -.147
+  // Vary the rubber at a much larger scale than the flecks in the surface.
+  const rubber = canvasTexture((ctx, size) => {
+    ctx.fillStyle = '#f5eeeb'
+    ctx.fillRect(0, 0, size, size)
+    for (let i = 0; i < 170; i++) {
+      const x = random()*size, y = random()*size, r = 3 + 38*random()
+      const wash = ctx.createRadialGradient(x, y, 0, x, y, r)
+      wash.addColorStop(0, i % 2 ? '#fff8c639' : '#421b221e')
+      wash.addColorStop(1, '#ffffff00')
+      ctx.fillStyle = wash
+      ctx.fillRect(x-r,y-r,2*r,2*r)
+    }
+    grain(ctx, size, 1)
+  }, [11,11], 512)
   const shade = groundShade()
   function apply(key: string, mat: THREE.MeshStandardMaterial) {
-    if (['park', 'parkDark', 'golfFringe', 'golfTurf', 'turf1', 'turf2', 'turfEdge'].includes(key)) mat.map = lawn
+    if (['park', 'parkDark', 'golfFringe', 'golfTurf', 'turf1', 'turf2'].includes(key)) mat.map = lawn
     if (['campus', 'forecourt', 'path'].includes(key)) mat.map = stone
     if (key === 'gardenPaving') mat.map = gardenTiles
-    if (['street', 'avenue', 'trackEdge', 'track', 'court', 'courtKey', 'badminton'].includes(key)) mat.map = grit
+    if (['street', 'avenue', 'court', 'courtKey', 'badminton'].includes(key)) mat.map = grit
+    if (key === 'trackEdge' || key === 'track') mat.map = rubber
     if (key === 'plaza') mat.map = square
     if (mat.map) mat.aoMap = shade.mask
   }

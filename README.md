@@ -4,7 +4,7 @@
 <h1 align="center">北师大二附中高中本部 3D 校园地图</h1>
 <p align="center"><a href="https://shsbnu.yu3jia.top/">打开校园地图</a></p>
 
-以 Three.js / WebGL、React、TypeScript 与 Vite 构建的校园浏览器。覆盖北京市西城区新街口外大街 12 号高中本部。
+用 Blender 制作建筑和园林模型，通过 Three.js / WebGL 实时展示。地图使用 React、TypeScript 和 Vite，覆盖北京市西城区新街口外大街 12 号高中本部。
 
 ## 本地运行
 
@@ -17,11 +17,44 @@ npm run dev
 
 `npm run build` 执行 TypeScript 检查并生成 `dist/`，`npm run preview` 可本地预览生产构建。
 
+## 在 Blender 中编辑
+
+日常运行和部署直接读取仓库中的 [campus.glb](src/models/campus.glb)，无需安装 Blender。修改模型时使用 Blender 4.5 LTS，脚本会查找本机安装目录或命令行中的 `blender`，也可以把环境变量 `BLENDER` 指向可执行文件。
+
+1. 运行 `npm run model`。脚本从地图提取建筑轮廓、门窗和高程，在 Blender 中生成几何体与贴图，保存 `.blender-build/shsbnu-campus.blend` 并更新网页模型。**手工编辑前请把工程另存到构建目录以外**，再次运行此命令会重新生成文件。
+2. 打开另存的工程。北向是 +Y，单位为米。展开 `Campus · GLB`，按中文地名找到楼体、门窗和屋顶。保留对象上的 `campus`、`layer`、`pick` 和已有的 `outline` 自定义属性。新建部件时可复制同地点、同层级的对象，轮廓属性只留一份。
+3. 运行 `npm run model -- --from "我的校园.blend"`，把编辑后的建筑导回网页。脚本会先压缩、解码并核对点位与轮廓，通过后再替换 `src/models/campus.glb`。也可以单独运行 `npm run model:check`。
+4. 用 `npm run dev` 查看效果。提交改动时附上模型及对应的源文件或生成脚本，说明哪些尺寸有照片或测量依据。
+
+工程里的 `Site · Three.js` 用于对位和离线渲染，包含道路、场地、植被、水系和运动设施。网页仍由 Three.js 绘制这些部分，实时更新水波、倒影和国旗。调整这部分位置时，修改 `src/data` 或 `src/map` 中的相应数据后重新生成工程。楼高、窗洞进深、屋面构造和部分装饰按现有资料估算。
+
+中心花园的草坡和石阶由同一张高程网格生成。修改 `src/map/gardenTerrain.ts` 后，运行 `npm run model:check` 检查步道坡度、铺装路、池岸、练习区和景观底座，再从「走上石阶」和「走到桥头」查看踏石和树影。树木的分枝、叶簇和远近细节由 `src/map/canopy.ts` 控制。
+
+### 怎样核对实景
+
+点击方正广场可以看到博学楼西立面，点击学校大门可以从街道一侧看校名墙。选择祖冲之亭时，镜头落在博学楼和亭子之间。想核对方位或间距，可以切回俯视地图。
+
+三维模式中，选择中心花园、翠湖桥、博学楼或学校大门，点画面下方的脚印按钮，可分别从石阶、桥头、南门和校名墙附近观察细节。地面视角下仍可拖动和缩放。
+
+| 地点 | 照片或全景里可见的细节 | 建模依据 |
+| --- | --- | --- |
+| 博学楼 | 西侧玻璃幕墙、浅色石材框架、竖排楼名，南侧金属遮阳和门厅 | [广场侧照片](https://www.cnpp100.com/uploads/allimg/180910/1-1P9101G3460-L.jpg)、[方正广场实景](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100821)、[博学楼门口实景](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100813) |
+| 学校大门 | 伸缩门、深色石墙、路桩和宿舍转角百叶 | [2022 年校门街景](https://commons.wikimedia.org/wiki/File:Second_High_School_Attached_to_Beijing_Normal_University_(20220324133310).jpg) |
+| 祖冲之亭 | 抱柱楹联、彩绘檐口、弧形坐凳、亭侧塑像和垂柳 | 校友提供的「二附真理」实景照，另见[校方校园风光](https://www.shsbnu.net/html/1/news/202006/n3073.html) |
+| 艺术宫 | 折角立面上的绿色浮雕和入口竖向金属构件 | [校方艺术宫外景](https://www.shsbnu.net/upload_dir/editor/201304/20130424152957895.jpg) |
+| 体育馆 | 主席台上方的八扇格栅窗、浅色装饰带和两侧长窗 | [运动会照片](https://www.sohu.com/a/338256316_774027)、[校方开学典礼](https://www.shsbnu.net/html/1/news/20230901/n3422.html) |
+
+立面构件由 [frontages.py](tools/blender/frontages.py) 生成。艺术宫浮雕和亭柱描金用照片中的可见轮廓重建，数据保存在 `arts-relief.json` 和 `inscriptions.json`。透视和遮挡会影响轮廓，柱联只复原可辨的笔画。照片拍摄时间不同，绿化、门扇开合和光线按场景表现调整。
+
+中心花园以「学子履印」实景和校友平面图为依据。沿溪缓坡带动石阶和树木一起起伏，水面、铺装和石刻基座保持水平。[PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 的模拟航拍用于对照群树疏密、林下光影与地面构图。树种、树高、坡度及部分屋顶设备均为估算。
+
 ## 浏览地图
 
 - 三维地图采用轻透视，可拖动旋转、滚轮缩放、右键拖动平移。触屏支持拖动与双指缩放。三维比例尺按视图中心附近的地面换算，俯视地图采用正北朝上的正交投影。
 - 点击建筑、场地或地图标记查看详情。地点索引也支持搜索别称和部分楼内空间，例如「乒乓球馆」或「化学实验室」。图层菜单可切换标注、OSM 边界和周边建筑。
 - 带实景资料的点位可打开对应的 720 云场景。学术报告厅链接到甬道，并提供厅内场景参考。实景服务及场景展示权限由 720 云提供。
+- 点击「航拍漫游」在新标签页浏览 Blender 模拟航拍，原地图保留当前地点和视角。左右拖动可切换 60 个环绕视角，也可以俯视校园、查看地标，或从操场和中心花园切换到地面机位。点击「环飞」后才会加载 52 秒视频。
+- 航拍使用 zyan0 独立渲染的画面，无法随实时模型的修改自动更新。查看花园特写和桥头视角可分别打开 `tour/index.html#garden` 和 `tour/index.html#bridge`。
 
 ## 作者
 
@@ -58,7 +91,7 @@ npm run dev
 - `src/data/campus.ts` 管理场景坐标、点位名称、别称和证据链接。食堂、学生宿舍、科创楼、科学楼等点位采用核对后的名称。校方及校友确认信息与 OSM 原始标签分开保存。
 - 中心花园的长亭、高尔夫练习区、水景、石阶和地标位置参考校友提供的校园平面图，部分楼内空间也据此整理。花园步道、科创楼与科学楼之间的铺装通道及两栋楼的局部轮廓经室外实测图核对。长亭按资料近似建模。[Metashape 室外实测图](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2)
 - `src/map/entrances.ts` 记录陈青阳学长平面图上的 22 组首层外门。另两处蓝框分别是质朴楼教学演示厅内门和博学楼与笃志会堂的连接门，见地点详情。图中门位按所在墙面定位，门宽、高度和离墙角的距离均为估算。外挂楼梯和操场分隔门单独建模。
-- `src/map/campusScene.ts` 生成地面和环境。`campusBuildings.ts` 逐栋建模并绘制校园外围的铁栏杆与矮墙，墙砖、板材和玻璃纹理由程序生成。
+- `src/map/campusScene.ts` 生成地面和环境。`tools/blender/` 读取 `campusBuildings.ts` 的布局，构建有进深的窗洞、屋顶和园林小品。`blenderCampus.ts` 加载带 Meshopt 压缩的 GLB，按缩放比例切换细节。模型下载或解码失败时，自动启用原有的程序建模。
 - 页眉用校方视觉形象识别手册 A1-06 的中英文简称横式标准组合，浏览器图标使用 A1-01 校徽。界面以 A2-01 标准蓝 `#0055A0` 为主，配合 A2-02 的深蓝 `#14326E` 和天蓝 `#46B9EB`。
 - 3D 模型和地点索引所需数据随应用提供。WebGL 不可用时可以查看平面核对图和地点索引。
 
@@ -103,3 +136,5 @@ npm run dev
 感谢 **24 届 3 班陈青阳学长**提供高中本部校园平面图，帮助核对中心花园长亭、高尔夫练习区、建筑门位、外挂楼梯和部分楼内布置。
 
 感谢 **jin-yk** 提供 Metashape 室外实测图，帮助校正科创楼、科学楼及相邻步道的位置。他还建议三维地图采用透视投影，首页据此改用轻透视。[Issue #2](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) · [Issue #7](https://github.com/NemoArce2007/shsbnu-campus-map/issues/7)
+
+感谢 [**zyan0**](https://github.com/zyan0) 在 [PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 中制作并贡献「航拍漫游」页面、60 个环绕视角、地标特写和 52 秒环飞视频。他的模拟航拍也为实时地图的树冠层次、林下光影、草坡、翠湖桥头、操场铺面和屋顶设备提供了视觉参考。具体高度、树位和设备尺寸仍为估算。
