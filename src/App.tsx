@@ -1,6 +1,6 @@
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, Binoculars, Box, Building2,
-  GraduationCap, Info, Map, MapPin, Search, Trees, X,
+  Drone, GraduationCap, Info, Map, MapPin, Search, Trees, X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AboutDialog, SourceLink } from './AboutDialog'
@@ -165,6 +165,9 @@ export default function App() {
         <div className="view-switch" role="group" aria-label="地图视角">
           <button type="button" aria-pressed={mode === 'orbit'} onClick={() => setMode('orbit')}><Box size={16} aria-hidden="true" />三维地图</button>
           <button type="button" aria-pressed={mode === 'plan'} onClick={() => setMode('plan')}><Map size={16} aria-hidden="true" />俯视地图</button>
+          <a href={import.meta.env.BASE_URL + 'tour/index.html'} target="_blank" rel="noopener" title="在新标签页打开模拟航拍漫游">
+            <Drone size={16} aria-hidden="true" />航拍漫游
+          </a>
         </div>
         <div className="header-actions">
           <a className="header-action" href={campusPanorama} target="_blank" rel="noreferrer">
