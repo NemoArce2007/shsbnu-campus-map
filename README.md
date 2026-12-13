@@ -28,7 +28,9 @@ npm run dev
 
 工程里的 `Site · Three.js` 用于对位和离线渲染，包含道路、场地、植被、水系和运动设施。网页仍由 Three.js 绘制这些部分，实时更新水波、倒影和国旗。调整这部分位置时，修改 `src/data` 或 `src/map` 中的相应数据后重新生成工程。楼高、窗洞进深、屋面构造和部分装饰按现有资料估算。
 
-中心花园的草坡和石阶由同一张高程网格生成。修改 `src/map/gardenTerrain.ts` 后，运行 `npm run model:check` 检查步道坡度、铺装路、池岸、练习区和景观底座，再从「走上石阶」和「走到桥头」查看踏石和树影。树木的分枝、叶簇和远近细节由 `src/map/canopy.ts` 控制。
+中心花园的草坡和石阶由同一张高程网格生成。修改 `src/map/gardenTerrain.ts` 后，运行 `npm run model:check` 检查步道坡度、铺装路、池岸、练习区和景观底座，再从「走上石阶」和「走到桥头」查看踏石和树影。树木的分枝、叶簇和远近细节由 `src/map/canopy.ts` 控制。`bark.ts` 负责树干和树皮，`planting.ts` 与 `sward.ts` 负责贴着地形生长的草丛。
+
+砖墙和窗玻璃的基础贴图由 `tools/blender/materials.py` 生成。修改砖缝、窗洞或百叶后，需要重新生成 GLB。`src/map/naturalTextures.ts` 叠加草色和墙面风化纹理，`facadeReflection.ts` 在镜头停稳时为附近一面外墙计算倒影。可从花园看博学楼南立面，检查遮阳条是否挡窗，再转到翠湖桥头看林下草叶。
 
 ### 怎样核对实景
 
@@ -137,4 +139,4 @@ npm run dev
 
 感谢 **jin-yk** 提供 Metashape 室外实测图，帮助校正科创楼、科学楼及相邻步道的位置。他还建议三维地图采用透视投影，首页据此改用轻透视。[Issue #2](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) · [Issue #7](https://github.com/NemoArce2007/shsbnu-campus-map/issues/7)
 
-感谢 [**zyan0**](https://github.com/zyan0) 在 [PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 中制作并贡献「航拍漫游」页面、60 个环绕视角、地标特写和 52 秒环飞视频。他的模拟航拍也为实时地图的树冠层次、林下光影、草坡、翠湖桥头、操场铺面和屋顶设备提供了视觉参考。具体高度、树位和设备尺寸仍为估算。
+感谢 [**zyan0**](https://github.com/zyan0) 在 [PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 中制作并贡献「航拍漫游」页面、60 个环绕视角、地标特写和 52 秒环飞视频。他的模拟航拍也为实时地图的树冠层次、林下光影、草坡、翠湖桥头、操场铺面、建筑立面材质和屋顶设备提供了视觉参考。具体高度、树位和设备尺寸仍为估算。

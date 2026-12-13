@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import modelUrl from '../models/campus.glb?url'
 import { places, type Point } from '../data/campus'
+import { weathering, weatherSurface } from './naturalTextures'
 import type { Architecture } from './campusScene'
 
 // GLTFLoader owns ImageBitmaps in addition to WebGL textures. Both need
@@ -55,7 +56,11 @@ function bind(root: THREE.Group): Architecture {
       if (mat instanceof THREE.MeshStandardMaterial) finishes.add(mat)
     }
   })
+  const mask = weathering()
   finishes.forEach(mat => {
+    if (mat.map && ['Masonry', 'Cladding', 'Stone', 'Roofing'].includes(mat.name)) {
+      weatherSurface(mat, mask)
+    }
     if (mat.map) mat.map.anisotropy = 4
     if (mat.normalMap) mat.normalScale.setScalar(.68)
     if (mat.transparent) mat.depthWrite = false

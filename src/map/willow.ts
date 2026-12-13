@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { canvasTexture, seeded } from './buildingMaterials'
-import { details } from './detailGeometry'
+import { branchMesh } from './bark'
 import { atHeight } from './geometry'
 import type { Point } from '../data/campus'
 
@@ -38,58 +38,31 @@ function willowLeaves() {
   }, undefined, 512)
 }
 
-function trunk() {
-  const texture = canvasTexture((ctx, size) => {
-    const random = seeded(165)
-    ctx.fillStyle = '#625b4e'
-    ctx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 1450; i++) {
-      const x = random() * size, y = random() * size
-      const end = y + random() * 105 + 10
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.quadraticCurveTo(x + random()*15 - 7, (end + y)*.5, x + random()*9 - 5, end)
-      ctx.strokeStyle = i % 2 ? '#1b1a1890' : '#97897163'
-      ctx.lineWidth = 1 + 3 * random()
-      ctx.stroke()
-    }
-    ctx.fillStyle = '#d1d1c6ed'
-    ctx.fillRect(0, size*.57, size, size*.43)
-  }, undefined, 384)
-  const geom = new THREE.CylinderGeometry(.21, .3, 2.80, 28, 14)
-  const pos = geom.getAttribute('position')
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), h = pos.getY(i) + 1.28
-    const angle = Math.atan2(z, x)
-    const r = 1 + .065*Math.sin(angle*9 + h) + .18*Math.exp(-h*5)
-    pos.setXYZ(i, x*r + .062*h, h, z*r - .015*h)
-  }
-  geom.computeVertexNormals()
-  const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ map: texture, roughness: .88 }))
-  mesh.castShadow = mesh.receiveShadow = true
-  return mesh
-}
-
-export function weepingWillow(position: Point, rise: number) {
+export function weepingWillow(position: Point, rise: number, bark: THREE.MeshStandardMaterial) {
   const random = seeded(267)
   const tree = new THREE.Group()
   tree.position.copy(atHeight(position, rise))
-  const boughs = details()
+  const boughs = branchMesh(bark)
   const vertices: number[] = [], uv: number[] = [], colors: number[] = [], indices: number[] = []
   const offset = (a: number, r: number, y: number) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)
-  const fork = offset(-.21, .18, 2.68)
-  tree.add(trunk())
-  for (let i = 0; i < 7; i++) {
-    boughs.rod(offset(i * 2.4, .53, .04), new THREE.Vector3(0, .46, 0), .071, '#857e6c', .134, 7)
-  }
+  const base = new THREE.Vector3(0, -.03, 0)
+  const trunk = offset(-.21,.05,1.10)
+  const shoulder = offset(-.49,.16,2.77)
+  const leader = offset(.23,.32,4.57)
+  boughs.limb(base, trunk, .269, .228, true)
+  boughs.limb(trunk, shoulder, .24, .216)
+  boughs.limb(shoulder,leader,.211,.084)
   for (let i = 0; i < 11; i++) {
     const a = i * 2.4
     const radius = 2.25 + random() * 1.57
     const height = 5.92 + random() * 2.29 - .4 * radius
-    const joint = offset(a, radius * .43, 3.39 + random() * .92)
+    const fork = shoulder.clone().lerp(leader, (i*.382)%1)
+    const joint = offset(a, radius * .38, fork.y + .69 + random() * .71)
     const apex = offset(a + .27, radius * .8, height)
-    boughs.rod(fork, joint, .133, '#69563f', .086, 7)
-    boughs.rod(joint, apex, .094, '#604f38', .034, 7)
+    const elbow = fork.clone().lerp(joint,.47).add(offset(a-.77,.114,.23))
+    boughs.limb(fork, elbow, .113, .092)
+    boughs.limb(elbow, joint, .097, .075)
+    boughs.limb(joint, apex, .083, .031)
     for (let j = 0; j < 9; j++) {
       const bearing = a + (random() - .5) * .96
       const reach = radius * (.59 + random() * .68)
@@ -98,10 +71,10 @@ export function weepingWillow(position: Point, rise: number) {
       const clearance = Math.cos(bearing) * reach < -1.3 ? 2.44 : 1.09
       const length = Math.min(top - clearance, 2.94 + 2.65 * random())
       const tip = offset(bearing, reach, top)
-      boughs.rod(apex, tip, .031, '#756340', .012, 5)
+      boughs.limb(apex, tip, .031, .012)
       const width = .38 + random() * .46
       const right = offset(bearing + .4 + 2.4 * random(), width, 0)
-      const tint = new THREE.Color(['#6b963c', '#498347', '#82a749', '#739740'][j % 4])
+      const tint = new THREE.Color(['#738946', '#536f44', '#8f9946', '#78853d'][j % 4])
       const first = vertices.length / 3
       for (let k = 0; k <= 6; k++) {
         const t = k / 6

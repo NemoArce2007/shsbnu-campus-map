@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mapBounds, toWorld, type Point } from '../data/campus'
+import { meadow } from './naturalTextures'
 import { canvasTexture, seeded } from './buildingMaterials'
 
 // One soft contact mask in map coordinates. ShapeGeometry and ribbons use
@@ -31,13 +32,27 @@ function groundShade() {
   function spot(point: Point, radius: number) {
     const [x, z] = toWorld(point)
     const fade = ctx.createRadialGradient(x, z, 0, x, z, radius)
-    fade.addColorStop(0, 'rgba(0,0,0,0.58)')
-    fade.addColorStop(0.34, 'rgba(0,0,0,0.24)')
+    fade.addColorStop(0, 'rgba(0,0,0,0.76)')
+    fade.addColorStop(.16, 'rgba(0,0,0,.47)')
+    fade.addColorStop(0.34, 'rgba(0,0,0,0.33)')
     fade.addColorStop(1, 'rgba(0,0,0,0)')
     ctx.fillStyle = fade
     ctx.fillRect(x - radius, z - radius, radius * 2, radius * 2)
   }
-  return { mask, ring, spot }
+  // Local contact and wear around the separate stone treads.
+  function tread(at: Point, yaw: number) {
+    ctx.save()
+    ctx.translate(...toWorld(at))
+    ctx.rotate(-yaw)
+    ctx.scale(.47,.78)
+    const shadow = ctx.createRadialGradient(0,0,.31,0,0,1)
+    shadow.addColorStop(0, 'rgba(0,0,0,.73)')
+    shadow.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = shadow
+    ctx.fillRect(-1,-1,2,2)
+    ctx.restore()
+  }
+  return { mask, ring, spot, tread }
 }
 
 export function landscapeMaterials() {
@@ -48,17 +63,7 @@ export function landscapeMaterials() {
       ctx.fillRect(random() * size, random() * size, 0.5 + random(), 1 + random() * length)
     }
   }
-  const lawn = canvasTexture((ctx, size) => {
-    ctx.fillStyle = '#e5e8d6'
-    ctx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 350; i++) {
-      ctx.fillStyle = i % 2 ? '#ffffc915' : '#3a5d3312'
-      ctx.beginPath()
-      ctx.arc(random() * size, random() * size, random() * 19, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    grain(ctx, size, 3)
-  }, [7.2, 7.2])
+  const lawn = meadow()
   const grit = canvasTexture((ctx, size) => {
     ctx.fillStyle = '#f4f4f4'
     ctx.fillRect(0, 0, size, size)
@@ -91,6 +96,16 @@ export function landscapeMaterials() {
     texture.rotation = -0.058
     return texture
   }
+  // Brush-finished granite. The treads use local 0–1 UVs on each face.
+  const granite = canvasTexture((ctx, size) => {
+    ctx.fillStyle = '#f4efe7'
+    ctx.fillRect(0, 0, size, size)
+    for (let i = 0; i < 4800; i++) {
+      ctx.fillStyle = i % 2 ? '#656a7b43' : '#b3ae9974'
+      ctx.fillRect(random()*size, random()*size, .8+random(), 1 + 4*random())
+    }
+    grain(ctx,size,1.2)
+  })
   const square = paving(true)
   const stone = paving(false)
   // Narrow, staggered stone courses leading to the bridge.
@@ -100,7 +115,7 @@ export function landscapeMaterials() {
     const w = size / 6, h = size / 12
     for (let j = 0; j < 12; j++) {
       for (let i = -1; i < 6; i++) {
-        const tone = 234 + Math.round(21 * random())
+        const tone = 214 + Math.round(34 * random())
         ctx.fillStyle = `rgb(${tone-4},${tone-2},${tone})`
         ctx.fillRect((i + (j % 2) * .5) * w + .8, j*h + .8, w - 1, h - 1)
       }
@@ -124,13 +139,28 @@ export function landscapeMaterials() {
   }, [11,11], 512)
   const shade = groundShade()
   function apply(key: string, mat: THREE.MeshStandardMaterial) {
-    if (['park', 'parkDark', 'golfFringe', 'golfTurf', 'turf1', 'turf2'].includes(key)) mat.map = lawn
+    if (['park', 'parkDark', 'golfFringe', 'golfTurf', 'turf1', 'turf2'].includes(key)) {
+      mat.map = lawn
+      // A rotated, finer second frequency breaks repetition across large pitches.
+      mat.onBeforeCompile = shader => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+          #include <map_fragment>
+          vec3 clump = texture2D(map,mat2(3.26,1.48,-1.48,3.26)*vMapUv).rgb;
+          diffuseColor.rgb *= .64 + .61 * clump;
+        `)
+      }
+    }
     if (['campus', 'forecourt', 'path'].includes(key)) mat.map = stone
     if (key === 'gardenPaving') mat.map = gardenTiles
     if (['street', 'avenue', 'court', 'courtKey', 'badminton'].includes(key)) mat.map = grit
     if (key === 'trackEdge' || key === 'track') mat.map = rubber
     if (key === 'plaza') mat.map = square
     if (mat.map) mat.aoMap = shade.mask
+    if (key === 'footstep') {
+      mat.map = granite
+      mat.bumpMap = granite
+      mat.bumpScale = .0016
+    }
   }
   return { apply, shade }
 }

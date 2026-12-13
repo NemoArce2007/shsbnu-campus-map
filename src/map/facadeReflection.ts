@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { atHeight } from './geometry'
-import { footprint, type Point } from '../data/campus'
+import { footprint, southeastFootprints, type Point } from '../data/campus'
 
 // A single low-resolution, cached view for the facade in front of the camera.
 // Other windows retain a directional sky reflection and the baked interiors.
@@ -9,19 +9,30 @@ function elevation(left: Point, right: Point, depth: number) {
   const a = atHeight(left, 0)
   const b = atHeight(right, 0)
   const normal = b.clone().sub(a).cross(new THREE.Vector3(0, 1, 0)).normalize()
+  const tangent = b.clone().sub(a)
+  const half = tangent.length() / 2
+  tangent.normalize()
   const center = a.lerp(b, .5).addScaledVector(normal, depth)
-  return { center, normal, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, center) }
+  return { center, tangent, half, normal, plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, center) }
 }
 
 export function facadeReflection(scene: THREE.Scene) {
   const boxue = footprint(665144997)
   const gym = footprint(665145000)
+  const dorm = footprint(297127786)
+  const { science, innovation } = southeastFootprints
   const elevations = [
     elevation(boxue[0], boxue[1], .65),
     elevation([54, 153], [57, 203], -.42),
     elevation(gym[0], gym[1], 3.55),
+    // Put the clip plane outside the projecting sills and fins. Otherwise
+    // the backs of the window surrounds fill the reflection with black.
+    elevation(boxue[1], boxue[2], .44),
+    elevation(science[7], science[6], .38),
+    elevation(innovation[1], innovation[2], .38),
+    elevation(dorm[4], dorm[5], .38),
   ]
-  const mirror = new Reflector(new THREE.BufferGeometry(), { textureWidth: 480, textureHeight: 320, multisample: 0 })
+  const mirror = new Reflector(new THREE.BufferGeometry(), { textureWidth: 640, textureHeight: 416, multisample: 0 })
   const tex = mirror.getRenderTarget().texture
   const transform = new THREE.Matrix4()
   const projection = new THREE.Matrix4()
@@ -53,29 +64,51 @@ export function facadeReflection(scene: THREE.Scene) {
         float grazing = pow(1. - clamp(dot(normal,normalize(vViewPosition)), 0., 1.), 3.);
         vec3 sky = mix(vec3(.47,.59,.69),vec3(.18,.36,.63),smoothstep(.03,.89,r.y));
         float horizon = smoothstep(-.12,.13,r.y + .033*sin(61.*r.x)*cos(93.*r.z));
-        vec3 courtyard = mix(vec3(.032,.057,.062),vec3(.096,.119,.136),smoothstep(-.85,.06,r.y));
-        vec3 sheen = mix(courtyard * (.54+.6*grazing), sky * (.24+.44*grazing), horizon);
+        vec3 courtyard = mix(vec3(.019,.024,.036),vec3(.067,.091,.119),smoothstep(-.85,.06,r.y));
+        vec3 sheen = mix(courtyard * (.54+.6*grazing), sky * (.19+.44*grazing), horizon);
         if (dot(worldNormal, elevationPlane.xyz) > .98) {
           vec3 world = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
           if (abs(dot(vec4(world, 1.), elevationPlane)) < .98) {
             vec4 q = courtyardUV * vec4(world, 1.);
             vec4 sampleColor = texture2D(courtyardImage, clamp(q.xy / q.w, .002, .998));
-            sheen = mix(sheen, sampleColor.rgb * (.27+.41*grazing), sampleColor.a);
+            // A little sky scatter remains on dusty glass, even when the
+            // reflected courtyard is in the shade.
+            vec3 reflection = sampleColor.rgb * (.33+.43*grazing);
+            sheen = mix(sheen, reflection, .68*sampleColor.a);
           }
         }
-        outgoingLight += sheen * ${glass ? '.58' : '.24'};
+        outgoingLight += ${glass ? 'sheen*.69 + vec3(.014,.021,.032)' : 'sheen*.24'};
         #include <opaque_fragment>
       `)
     }
   }
 
+  // Judge distance to the bounded facade, including its ends. The point
+  // of interest can be on the ground well in front of a long classroom block.
+  const along = new THREE.Vector3(), forward = new THREE.Vector3()
+  function activeElevation(camera: THREE.Camera, target: THREE.Vector3) {
+    const eye = camera.position
+    if (!(camera instanceof THREE.PerspectiveCamera) || eye.distanceToSquared(target) > 90 ** 2) return
+    camera.getWorldDirection(forward)
+    let nearest: typeof elevations[number] | undefined
+    let best = 26 ** 2
+    for (const e of elevations) {
+      if (e.plane.distanceToPoint(eye) <= 1 || e.normal.dot(forward) > -.14) continue
+      along.subVectors(target, e.center)
+      const end = Math.max(0, Math.abs(along.dot(e.tangent)) - e.half)
+      const distance = end**2 + e.plane.distanceToPoint(target)**2 + Math.max(0, target.y - 20)**2
+      if (distance < best) {
+        nearest = e
+        best = distance
+      }
+    }
+    return nearest
+  }
+
   let current: typeof elevations[number] | undefined
   function update(renderer: THREE.WebGLRenderer, camera: THREE.Camera, target: THREE.Vector3, matrix: THREE.Matrix4, moving: boolean) {
-    const eye = camera.position
-    const next = camera instanceof THREE.PerspectiveCamera && eye.distanceToSquared(target) < 65 ** 2
-      ? elevations.find(e => e.center.distanceToSquared(target) < 21 ** 2 && e.plane.distanceToPoint(eye) > 1)
-      : undefined
-    if (!next || moving) {
+    const next = moving ? undefined : activeElevation(camera, target)
+    if (!next) {
       plane.setScalar(0)
       image.value = null
       current = undefined

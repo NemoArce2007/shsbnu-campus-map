@@ -31,13 +31,13 @@ const colors = {
   path: '#dcd7cc', plaza: '#f1d9cc', paver: '#e8b558', street: '#918f8a', avenue: '#82827e', line: '#e3dfcb', forecourt: '#b5b2a8',
   contextRoof: '#87898a', contextWall: '#c6c2b9',
   white: '#eee8d8',
-  track: '#b95446', trackEdge: '#bd5947', trackLine: '#f2d5b9', fieldLine: '#f6f3da',
-  turf1: '#628740', turf2: '#89a349',
+  track: '#b55a50', trackEdge: '#b55044', trackLine: '#d9b99e', fieldLine: '#f6f3da',
+  turf1: '#758f4d', turf2: '#829952',
   court: '#24559c', courtKey: '#69aabd', badminton: '#629885',
-  park: '#7da759', parkDark: '#637e42', gardenPaving: '#c6c9c6', golfFringe: '#657d45', golfTurf: '#84a34c',
-  shore: '#807c6d', runner: '#ad3d32',
+  park: '#7e8a57', parkDark: '#77854d', gardenPaving: '#b5b9b4', golfFringe: '#607649', golfTurf: '#729452',
+  shore: '#807c6d', runner: '#963446',
   bridgeStone: '#dbcebb', bridgeDeck: '#c3b09e',
-  footstep: '#a0a3a1',
+  footstep: '#8b8c84',
 }
 
 type Finish = keyof typeof colors
@@ -68,10 +68,10 @@ export function createCampusScene(architecture?: Architecture) {
 
   scene.add(map)
   map.add(context, boundaries)
-  scene.add(new THREE.HemisphereLight('#ccdeff', '#ddcbbc', 1.26))
-  const sun = new THREE.DirectionalLight('#fff1db', 3.07)
+  scene.add(new THREE.HemisphereLight('#c7dafa', '#c9c2b7', 1.29))
+  const sun = new THREE.DirectionalLight('#fff1dd', 2.83)
   // Light the south facade and cast the gym's shadow toward the running lanes.
-  sun.position.set(113, 202, 151)
+  sun.position.set(123, 190, 155)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.left = -163
@@ -82,7 +82,7 @@ export function createCampusScene(architecture?: Architecture) {
   sun.shadow.camera.far = 460
   sun.shadow.normalBias = 0.078
   sun.shadow.bias = -0.00012
-  sun.shadow.radius = 1.35
+  sun.shadow.radius = 1.72
   scene.add(sun, sun.target)
   const sunlight = sun.position.clone()
   // Reuse one shadow map. Narrow its frustum when a street-level view settles,
@@ -359,6 +359,7 @@ export function createCampusScene(architecture?: Architecture) {
   sheet(circle(gardenJunction, 7, 8), 0.138, 'gardenPaving')
 
   const groundCover = finish('parkDark').clone()
+  landscape.apply('parkDark', groundCover)
   groundCover.vertexColors = true
   const slopes = new THREE.Mesh(terrain.geometry, groundCover)
   slopes.receiveShadow = true
@@ -396,7 +397,8 @@ export function createCampusScene(architecture?: Architecture) {
   addWater(westGardenWater, 'garden', [westGardenWaterIsland])
 
   const bank = rocks.mesh()
-  const grass = gardenGrass(terrain.rise)
+  const willow: Point = [740, 305]
+  const grass = gardenGrass(terrain.rise, willow)
   map.add(bank, grass)
   function updateDetail(pixelsPerMetre: number) {
     updateArchitecture(pixelsPerMetre)
@@ -417,6 +419,7 @@ export function createCampusScene(architecture?: Architecture) {
         const at = mix(start, end, (nextStep - traveled) / length)
         // Bed the treads into the local cross slope. On a bank a horizontal
         // box would expose a tall concrete face along its downhill edge.
+        landscape.shade.tread(at, yaw)
         const stone = new THREE.BoxGeometry(.40, .12, stepWidth).rotateY(yaw)
         const positions = stone.getAttribute('position')
         const rise = terrain.rise(at)
@@ -556,7 +559,7 @@ export function createCampusScene(architecture?: Architecture) {
   const grove: [number, number, number, number, number][] = [
     // 北缘，给伯仲硅木、校训石和入亭一面留出空地。
     [611,282,3.67,7.75,4], [632,283,2.86,5.17,5], [649,280,2.12,4.5,9],
-    [698,284,3.32,9.3,4], [712,307,3.22,7.56,9],
+    [698,284,3.32,9.3,4], [712,307,3.42,8.18,9],
     // 西岸，林下露出蜿蜒的学子履印和水道。
     [580,310,3.99,8.27,4], [597,321,3.18,6.11,5], [583,341,4.03,8.76,9],
     [596,356,2.02,5.26,7], [585,374,4.24,7.62,4], [604,381,2.51,5.36,6],
@@ -570,19 +573,19 @@ export function createCampusScene(architecture?: Architecture) {
     [682,456,1.78,4.37,4], [703,406,3.03,6.2,5], [714,388,2.65,5.2,4],
     // 留出湖心、桥头与练习场的开口。
     [790,280,3.42,9.53,4], [798,301,3.34,6.58,5], [799,328,1.84,5.77,7],
-    [785,364,3.17,5.56,5], [758,363,3.06,7.87,4],
+    [785,364,3.17,5.56,5], [758,363,3.25,8.41,4],
     [745,355,2.62,4.86,6], [782,293,1.49,3.12,8],
     // 石阶内弯保留小树，较高的树冠落在两处草坡上。
     [685,302,1.68,4.5,7], [643,321,1.86,3.76,5], [677,377,2.04,4.89,4],
-    [665,412,3.69,6.26,9], [637,418,3.22,5.15,5],
+    [665,412,3.86,7.67,9], [637,418,3.42,6.38,5],
     [587,389,2.27,4.57,4], [602,426,1.67,4.58,7],
   ]
   for (const [x,z,r,h,tint] of grove) {
     if (plantingSpace([x,z])) plants.gardenTree([x,z], r, h, tint)
   }
-  const willow: Point = [740, 305]
-  map.add(weepingWillow(willow, terrain.rise(willow)))
-  landscape.shade.spot(willow, 3.18)
+  map.add(weepingWillow(willow, terrain.rise(willow), sprays.bark))
+  landscape.shade.spot(willow, 4.57)
+  landscape.shade.spot(willow, .79)
   for (const [index, point] of ([[91, 643], [95, 603], [88, 545], [87, 491], [74, 433], [73, 389], [967, 143], [974, 170], [966, 205], [975, 367], [975, 413], [978, 455], [978, 493], [364, 698], [391, 705], [415, 708], [422, 681], [420, 648], [682, 652], [715, 637]] as Point[]).entries()) {
     tree(point, 0.68 + random() * 0.26, index % 3)
   }

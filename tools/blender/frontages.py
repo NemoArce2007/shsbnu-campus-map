@@ -5,6 +5,7 @@ from pathlib import Path
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
+from materials import pane_uv
 from geometry import PLAN, X, Y, Z, at, part
 
 
@@ -46,10 +47,9 @@ class Elevation:
         self.block(x,z,w+.08,h+.06,d+.04,d-.02,'#23262a')
         for i in range(cols):
             a,b = i/cols,(i+1)/cols
-            u = .25 if cols >= 4 else .25*((int(z)+i//4) % 4)
-            l, r = u+.012+.226*a, u+.012+.226*b
+            slot = 1 if cols >= 4 else (int(z)+i//4) % 4
             self.panel(self.glass,x+w*((a+b)/2-.5),z,w/cols,h,d,color,
-                       [(l,.02),(r,.02),(r,.98),(l,.98)],.92+.13*cos(7*x+3*i+z))
+                       pane_uv(slot,a,b),.92+.13*cos(7*x+3*i+z))
         for i in range(cols+1):
             self.block(x+w*(i/cols-.5),z,.069,h+.055,.10,d+.085,bar)
         for j in range(rows+1):
@@ -103,11 +103,13 @@ def west():
 
     s = Elevation('boxue',5,4)
     # Continuous silver brise-soleil and metal edging facing the garden.
-    for k in range(6):
-        for j in range(3):
+    # The top storey is shorter. Centre the final three fins on the
+    # spandrel between the two heads instead of crossing the upper windows.
+    for k,y in enumerate([3.87,6.99,10.10,13.21,16.32,18.785]):
+        for j in (-1,0,1):
             for l,r in ((.35,.71*s.w),(.77*s.w,s.w-.35)):
-                s.block((l+r)/2,3.77+3.11*k+j*.106,r-l,.047,.45 if not k else .21,
-                        .49 if not k else .25,'#e2d8c6',True)
+                s.block((l+r)/2,y+j*.086,r-l,.034,.45 if not k else .19,
+                        .49 if not k else .23,'#9b9085',True)
     for i in range(17):
         x = 1.3+i*1.48
         s.block(x,3.69,.042,.16,.52,.52,'#a89787',True)

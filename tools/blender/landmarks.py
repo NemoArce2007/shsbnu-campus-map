@@ -166,7 +166,7 @@ def bridge():
                 main.face(hi[:4],color)
     stone = '#e2ded1'
     sweep(-.104,.162,0,2.045,'#b3a997')
-    sweep(.161,.176,0,1.513,'#ab4036')
+    sweep(.161,.176,0,1.513,'#963446')
     for t in [.038, .962]:
         main.box(p(t,0,-.146),.49,2.033,.34,'#b3a997',axis)
     for sign in [1,-1]:

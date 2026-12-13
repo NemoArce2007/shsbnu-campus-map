@@ -78,6 +78,12 @@ export async function checkModel(path) {
       assert.equal(primitive.getMode(), 4, 'Only triangle meshes are supported')
       const position = primitive.getAttribute('POSITION')
       assert(position?.getCount() && primitive.getAttribute('NORMAL'), name)
+      const material = primitive.getMaterial()
+      if (material?.getBaseColorTexture() || material?.getNormalTexture()) {
+        const uv = primitive.getAttribute('TEXCOORD_0')
+        assert(uv && uv.getCount() === position.getCount() && uv.getArray().every(Number.isFinite),
+          'Missing or invalid surface UVs on ' + name)
+      }
       const faces = (primitive.getIndices() || position).getCount() / 3
       assert(Number.isInteger(faces) && faces > 0, name)
       triangles[layer] += faces
