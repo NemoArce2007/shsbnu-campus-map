@@ -171,7 +171,7 @@ export function canopy(rise: (p: Point) => number, sprays: Foliage) {
   // Cull distant clusters as a whole when the camera is under the canopy.
   const clusters = new Map<string, { matrix: THREE.Matrix4; tint: THREE.Color }[]>()
   const palette = ['#79894b', '#909662', '#3e6850', '#818e43', '#737f40',
-    '#86813c', '#627940', '#c28e31', '#a5512f', '#586934']
+    '#86813c', '#627940', '#c28e31', '#a5512f', '#586934', '#415835']
   const leaf = new THREE.Object3D()
   function fan(origin: THREE.Vector3, direction: THREE.Vector3, size: number, breadth: number,
     angle: number, color: THREE.Color, light: number) {
@@ -241,15 +241,15 @@ export function canopy(rise: (p: Point) => number, sprays: Foliage) {
     // Separate its tiers from the broader crown over the path to its west.
     const shore = habit === 'waterside'
     const spreading = habit === 'spreading'
-    if (shore || spreading) color.multiply(new THREE.Color(1.16, 1.34, 1.55))
+    if (shore || spreading) color.multiply(new THREE.Color(1.13, 1.16, 1.12))
     const arch = habit === 'overhang'
     const stem = arch ? .213 : shore ? .085 : (.064 + radius * .047) * (open && height < 8.5 ? .78 : 1)
     const lower = base.clone().addScaledVector(up, -.13)
     const trunk = base.clone().add(offset(phase, .043, 1.08))
     const fork = base.clone().add(offset(phase, .11 + .25 * random(), Math.max(1.77, height * ((open ? .37 : .32) + .10 * random()))))
     if (spreading) {
-      trunk.x += .23
-      fork.x += .205
+      trunk.x += .30
+      fork.x += .69
     }
     if (shore) {
       trunk.x += .036
@@ -297,12 +297,12 @@ export function canopy(rise: (p: Point) => number, sprays: Foliage) {
     const leader = base.clone().add(offset(phase + .58, radius * (.13 + random() * .27), height))
     if (shore) leader.add(new THREE.Vector3(-.27, -.54, 0))
     if (spreading) {
-      leader.add(new THREE.Vector3(-.65, .30, 1.15))
+      leader.add(new THREE.Vector3(.58, .30, .74))
       // A high lateral reaches over the bridge axis. Leave sky between the
       // terminal shoots instead of broadening the entire silhouette.
       const root = fork.clone().lerp(leader, .52)
-      const knee = base.clone().add(new THREE.Vector3(1.32, height*.92, .46))
-      const end = base.clone().add(new THREE.Vector3(2.26, height*1.02, .21))
+      const knee = base.clone().add(new THREE.Vector3(2.06, height*.85, .39))
+      const end = base.clone().add(new THREE.Vector3(3.18, height*1.02, .27))
       limb(root, knee, .068, .044)
       limb(knee, end, .043, .008)
       for (let i = 0; i < 7; i++) {
@@ -326,7 +326,7 @@ export function canopy(rise: (p: Point) => number, sprays: Foliage) {
         tip.y -= .56 * u + .13
         elbow.y -= .27 * u
       }
-      if (spreading && tip.x < root.x) tip.x -= .44
+      if (spreading && tip.x > root.x) tip.x += .62
       limb(root, elbow, stem * (.56 - u * .32), stem * .29)
       limb(elbow, tip, stem * .30, .025)
       if (!i) limb(fork, leader, stem * .67, .033)

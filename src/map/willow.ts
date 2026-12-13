@@ -38,11 +38,11 @@ function willowLeaves() {
   }, undefined, 512)
 }
 
-export function weepingWillow(position: Point, rise: number, bark: THREE.MeshStandardMaterial,
+export function willowModel(bark: THREE.MeshStandardMaterial,
   cover: (p: THREE.Vector3, size: number) => void) {
   const random = seeded(267)
   const tree = new THREE.Group()
-  tree.position.copy(atHeight(position, rise))
+  const tips: THREE.Vector3[] = []
   const boughs = branchMesh(bark)
   const vertices: number[] = [], uv: number[] = [], colors: number[] = [], indices: number[] = []
   const offset = (a: number, r: number, y: number) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)
@@ -74,7 +74,7 @@ export function weepingWillow(position: Point, rise: number, bark: THREE.MeshSta
       const length = Math.min(Math.max(.19, top - clearance), pendant ? 5.76 : 4.18 + 1.86 * random())
       const tip = offset(bearing, reach, top)
       // Sample the hanging sprays below their supporting branch.
-      cover(offset(bearing, reach + .42, top - .31*length).add(tree.position), 1.68)
+      tips.push(offset(bearing, reach + .42, top - .31*length))
       boughs.limb(apex, tip, .031, .012)
       const width = .42 + random() * .47 + (pendant ? .14 : 0)
       const right = offset(bearing + .4 + 2.4 * random(), width, 0)
@@ -106,5 +106,15 @@ export function weepingWillow(position: Point, rise: number, bark: THREE.MeshSta
   }))
   foliage.castShadow = foliage.receiveShadow = true
   tree.add(boughs.mesh(), foliage)
-  return tree
+  // Share the bough and leaf geometry. Project each crown's shade with its
+  // own transform, including the smaller willow on the west stream island.
+  return (point: Point, rise: number, scale = 1, yaw = 0) => {
+    const copy = tree.clone()
+    copy.position.copy(atHeight(point, rise))
+    copy.scale.setScalar(scale)
+    copy.rotation.y = yaw
+    copy.updateMatrix()
+    for (const tip of tips) cover(tip.clone().applyMatrix4(copy.matrix), 1.68 * scale)
+    return copy
+  }
 }

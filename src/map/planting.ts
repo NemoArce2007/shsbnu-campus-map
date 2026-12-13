@@ -28,6 +28,11 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
     for (const h of [0.21, 0.36, 0.51]) stems.box(base.x, h, base.z, 1.62, 0.04, 1.34, '#b7875d', 0.06)
     stems.box(base.x, 0.54, base.z, 1.48, 0.05, 1.21, '#514532', 0.06)
   }
+  function treePit(p: Point) {
+    const { x, z } = atHeight(p, 0)
+    stems.box(x, .064, z, 1.4, .06, 1.4, '#a59e8f', .055)
+    stems.box(x, .094, z, 1.26, .025, 1.26, '#514535', .055)
+  }
   function gardenTree(p: Point, radius: number, height: number, tint: number, habit?: GardenHabit) {
     grove.tree(p, radius, height, tint, false, habit)
     shade(p, radius * .74)
@@ -45,7 +50,7 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
     grove.finish(map)
     map.add(stems.mesh())
   }
-  return { tree, gardenTree, bush, lamp, planter, finish }
+  return { tree, gardenTree, bush, lamp, planter, treePit, finish }
 }
 
 // Small clumps of arching leaves frame the statue and the waterline.

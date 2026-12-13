@@ -9,7 +9,8 @@ import { foliage } from './canopy'
 import { neighborhood } from './neighborhood'
 import { bridgeHedge } from './bridgeHedge'
 import { gardenGrass, planting } from './planting'
-import { weepingWillow } from './willow'
+import { willowModel } from './willow'
+import { bridgeWillow, gardenLamps, gardenTrees, islandWillow, northShoreWillow, vergeTrees } from './gardenLayout'
 import { petrifiedWood } from './petrifiedWood'
 import { addPavilion } from './pavilion'
 import { sportsEquipment } from './sportsEquipment'
@@ -401,8 +402,7 @@ export function createCampusScene(architecture?: Architecture) {
   addWater(westGardenWater, 'garden', [westGardenWaterIsland])
 
   const bank = rocks.mesh()
-  const willow: Point = [739.15, 302.75]
-  const grass = gardenGrass(terrain.rise, willow)
+  const grass = gardenGrass(terrain.rise, bridgeWillow)
   const hedge = bridgeHedge(terrain.rise)
   map.add(bank, grass, hedge.mesh)
   function updateDetail(pixelsPerMetre: number) {
@@ -560,49 +560,26 @@ export function createCampusScene(architecture?: Architecture) {
       plants.planter(at)
     }
   }
-  // Crown groups are a visual study of the garden and PR #12's simulated
-  // aerials. Positions are approximate. Trunks must still pass the site checks.
-  const grove: [number, number, number, number, number][] = [
-    // 北缘，给伯仲硅木、校训石和入亭一面留出空地。
-    [611,282,4.34,9.34,4], [632,283,3.26,6.27,5], [649,280,2.12,4.5,9],
-    [705,287,2.96,11.54,4],
-    // 西岸，林下露出蜿蜒的学子履印和水道。
-    [580,310,3.99,8.27,4], [597,321,3.84,6.76,5], [583,341,4.55,9.13,9],
-    [596,356,2.02,5.26,7], [585,374,4.24,7.62,4], [604,381,2.51,5.36,6],
-    [639,378,2.75,4.76,9], [638,325,1.63,3.82,5],
-    // 南侧林带随长亭后方的草坡展开。
-    [588,413,3.77,6.18,6], [612,419,2.5,5.63,5], [583,438,3.72,6.1,5],
-    [604,445,4.14,6.86,4], [632,442,2.29,4.35,6], [592,465,3.26,5.2,9],
-    [613,462,2.04,4.78,5], [592,504,3.08,5.78,6], [613,503,2.41,4.9,4],
-    [649,495,3.49,6.51,4], [669,476,3.23,5.79,9], [686,497,4.22,6.92,4],
-    [693,469,3.76,5.82,6], [711,486,3.44,7.1,9], [714,451,2.56,4.67,7],
-    [682,456,1.78,4.37,4], [703,406,2.14,4.92,5],
-    // 留出湖心、桥头与练习场的开口。
-    [782,293,2.69,7.21,9], [804,308,1.74,4.91,7], [799,328,2.47,5.68,6],
-    [789,364,1.63,3.72,4], [769.7,363,2.53,7.52,4],
-    [700,380,2.52,7.78,6],
-    // 石阶内弯保留小树，较高的树冠落在两处草坡上。
-    [689,303,1.55,4.03,7], [643,321,1.86,3.76,5], [679,377,2.17,5.31,4],
-    [665,412,3.15,6.95,9], [637,418,3.42,6.38,5],
-    [587,389,2.27,4.57,4], [602,426,1.67,4.58,7],
-  ]
-  for (const [x,z,r,h,tint] of grove) {
-    if (plantingSpace([x,z])) plants.gardenTree([x,z], r, h, tint)
+
+  for (const tree of gardenTrees) {
+    if (plantingSpace(tree[0])) plants.gardenTree(...tree)
   }
-  // Tall amber tree seen against the inside corner of 博学楼 in the orbit.
-  const lakeside: Point = [790, 280]
-  const northBank: Point = [711.17, 307.58]
-  // The tree beyond the right parapet grows on the narrow verge before
-  // the junction. The centre of the trunk must stay clear of the paving.
-  const southBank: Point = [726.55, 353]
-  const pondEdge: Point = [743.65, 355]
-  if (plantingSpace(lakeside)) plants.gardenTree(lakeside, 2.61, 13.12, 4, 'upright')
-  if (plantingSpace(northBank)) plants.gardenTree(northBank, 3.02, 8.89, 9, 'overhang')
-  if (plantingSpace(southBank, .40)) plants.gardenTree(southBank, 2.46, 6.82, 6, 'spreading')
-  if (plantingSpace(pondEdge)) plants.gardenTree(pondEdge, 2.04, 6.82, 6, 'waterside')
-  map.add(weepingWillow(willow, terrain.rise(willow), sprays.bark, light.cover))
-  landscape.shade.spot(willow, 2.04)
-  landscape.shade.spot(willow, .79)
+  for (const tree of vergeTrees) {
+    if (!plantingSpace(tree[0])) continue
+    plants.treePit(tree[0])
+    plants.gardenTree(...tree)
+  }
+
+  const willow = willowModel(sprays.bark, light.cover)
+  function placeWillow(point: Point, scale: number, yaw: number) {
+    map.add(willow(point, terrain.rise(point), scale, yaw))
+    landscape.shade.spot(point, 2.04 * scale)
+    landscape.shade.spot(point, .79 * scale)
+  }
+  placeWillow(bridgeWillow, 1, 0)
+  placeWillow(northShoreWillow, .8, -.48)
+  placeWillow(islandWillow, .71, -1.83)
+
   for (const [index, point] of ([[91, 643], [95, 603], [88, 545], [87, 491], [74, 433], [73, 389], [967, 143], [974, 170], [966, 205], [975, 367], [975, 413], [978, 455], [978, 493], [364, 698], [391, 705], [415, 708], [422, 681], [420, 648], [682, 652], [715, 637]] as Point[]).entries()) {
     tree(point, 0.68 + random() * 0.26, index % 3)
   }
@@ -612,8 +589,9 @@ export function createCampusScene(architecture?: Architecture) {
   plants.bush([woodX - 4, woodZ + 11], 1.05, 1.33, 1.18, 0)
   plants.bush([woodX + 3, woodZ + 11], 0.84, 1.09, 0.96, 0)
 
+  for (const point of gardenLamps) plants.lamp(point)
+
   // Low clipped shrubs flank the open side of the pavilion.
-  for (const point of [[717, 284], [742.6, 368], [720, 426], [634, 409]] as Point[]) plants.lamp(point)
   for (const [x, z] of [[749, 262], [746, 266], [762, 261], [765, 265]]) {
     plants.bush([x, z], 0.57, 0.75, 0.62, 3)
   }
@@ -625,6 +603,12 @@ export function createCampusScene(architecture?: Architecture) {
     [745, 290, 1.8, 2.6], [767, 286, 1.65, 2.33], [777, 286, 1.7, 2.34],
     [754, 291, 1.2, 1.9], [760, 291, 1.6, 2.4], [794, 293, 1.8, 2.2],
     [703, 301, 1.6, .76], [641, 287, 1.8, .91],
+    [661, 295, 1.36, .79], [668, 304, 1.13, .77], [678, 305, 1.18, .69],
+    [684, 302, 1.04, .6], [692, 300, 1.25, .78], [708, 292, 1.08, .85],
+    [684, 345, 1.04, .59], [701, 343, 1.22, .72], [714, 342, 1.19, .69],
+    [677, 373, 1.04, .52], [681, 382, 1.06, .54], [701, 395, .93, .65],
+    [606, 461, 1.35, .78], [623, 474, 1.15, .75], [630, 484, 1.14, .55],
+    [672, 455, 1.11, .67], [688, 478, 1.24, .59], [708, 494, 1.07, .79],
     [810, 330, 1.14, .84], [800, 343, 2.06, 1.49], [797, 350, 1.58, 1.38], [804, 349, 1.1, .76], [791, 356, 1.3, .73],
   ]) {
     const p: Point = [x, z]
@@ -635,10 +619,10 @@ export function createCampusScene(architecture?: Architecture) {
     [713,315,.99,.43,2], [716,312,.92,.51,2], [714,309,.99,.41,2],
     [703,315,1.25,.39], [699,309,1.43,.51], [690,310,1.22,.49], [685,307,1.3,.41],
     [698,301,1.33,.67], [691,300,1.6,.54], [735,313,.72,.25], [741,310,.76,.32],
-    [753,352,1.03,.39], [764,352,1.25,.42], [758,351,.98,.39], [744,352,1.14,.47],
+    [758,297,1.4,.62], [767,293,1.16,.82], [781,301,1.22,.57], [753,352,1.03,.39], [764,352,1.25,.42], [758,351,.98,.39], [744,352,1.14,.47],
     [774,350,1.26,.34], [779,347,1.07,.35], [782,343,1.38,.33], [769,353,1.28,.39],
     [609,317,1.03,.32], [634,322,.93,.44], [656,289,1.43,.76], [658,294,1.27,.57],
-    [648,290,1.54,.52], [664,298,1.18,.51], [691,384,.89,.46], [710,395,1.2,.38],
+    [648,290,1.54,.52], [664,298,1.18,.51], [682,385,.89,.46], [710,395,1.2,.38],
   ]) {
     if (plantingSpace([x, z])) plants.bush([x, z], h, width, h, tint)
   }
