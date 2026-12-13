@@ -40,6 +40,8 @@ def build_shell(mass):
     surface = 'Masonry' if wall.endswith('Brick') else 'Cladding'
     if wall in ('granite','redGranite','polishedStone','cement'):
         surface = 'Stone'
+    if key == 'gate' and wall == 'polishedStone':
+        surface = 'Polished'
     face = part(key, '外墙', surface, pick=True)
     for start, end in edges(ring):
         a, b = at(start), at(end)
@@ -138,6 +140,36 @@ def window(w):
             details.box(p(l,0,depth+.045),.048,.032,height,mat,u)
     if style.get('transom'):
         details.box(p(0,.23*height,depth+.047),width,.047,.053,mat,u)
+    if door:
+        # Pairs of pull handles, short return brackets and stainless kick plates.
+        for i in range(count):
+            x = -half+(i+.5)*width/count
+            latch = x+(width/(2*count)-.133)*(1 if i%2==0 else -1)
+            for z in (.76,1.41):
+                details.rod(p(latch,z-high,depth+.02),p(latch,z-high,depth+.132),.021,'#938e83')
+            details.rod(p(latch,.67-high,depth+.132),p(latch,1.50-high,depth+.132),.028,'#ece9d9')
+            details.box(p(x,.09-high,depth+.041),width/count-.064,.029,.146,'#9e9a90',u)
+            for z in (.31,height-.73):
+                hinge = x*2-latch
+                details.box(p(hinge,z-high,depth+.037),.15,.026,.09,'#c8c5ba',u)
+        details.box(p(0,-high-.062,depth*.56),width+.306,depth+.132,.101,'#9e9788',u)
+        if key == 'boxue' and width>5 and n.y < -.9:
+            # Garden entrance in the ground-level panorama, viewed from outside.
+            # Two partly open leaves in front of the darker inner doors.
+            for side in (-1,1):
+                pivot = p(half*side,-high+.025,depth+.048)
+                toward = (-u*side*.31 + n*.95).normalized()
+                middle = pivot + toward*.652 + Z*1.08
+                for offset in (-.65,.65):
+                    frame.box(middle+toward*offset,.058,.058,2.18,'#aa9e83',toward)
+                for y in (-1.02,1.03):
+                    frame.box(middle+Z*y,1.31,.071,.102,'#c5b89d',toward)
+                handle = middle+toward*.53+n*.11
+                details.rod(handle-.38*Z,handle+.38*Z,.031,'#d9cdae')
+                for y in (-.30,.30):
+                    details.rod(handle+y*Z,handle+y*Z-n*.11,.022,'#d9cdae')
+                leaf = part(key,'南门玻璃','DoorGlass','near')
+                leaf.face([middle+toward*x+Z*y for x,y in ((-.64,-1),(.64,-1),(.64,1),(-.64,1))],'#688884')
     if not door and width < 6:
         edge = .055 if cut else depth + .02
         details.box(p(0,-high-.064,edge),width+.24,.254,.079,'cement',u)

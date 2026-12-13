@@ -216,7 +216,7 @@ export function createBuildings(
     register(roof, id)
   }
 
-  function plaque(wall: Wall, u: number, y: number, text: string, width: number, color: string, vertical = false): void {
+  function plaque(wall: Wall, u: number, y: number, text: string, width: number, color: string, vertical = false, depth = 0.024): void {
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')
     if (!ctx) return
@@ -244,7 +244,7 @@ export function createBuildings(
       new THREE.PlaneGeometry(width, width * canvas.height / canvas.width),
       new THREE.MeshStandardMaterial({ map: texture, transparent: true, depthWrite: false, roughness: 0.9 }),
     )
-    mark.position.copy(atHeight(mix(wall.start, wall.end, u), y)).addScaledVector(wall.outward, 0.024)
+    mark.position.copy(atHeight(mix(wall.start, wall.end, u), y)).addScaledVector(wall.outward, depth)
     mark.rotation.y = Math.atan2(wall.outward.x, wall.outward.z)
     mark.name = owner
     group.add(mark)

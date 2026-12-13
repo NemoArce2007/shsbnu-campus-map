@@ -28,6 +28,24 @@ npm run dev
 
 工程里的 `Site · Three.js` 用于对位和离线渲染，包含道路、场地、植被、水系和运动设施。网页仍由 Three.js 绘制这些部分，实时更新水波、倒影和国旗。调整这部分位置时，修改 `src/data` 或 `src/map` 中的相应数据后重新生成工程。楼高、窗洞进深、屋面构造和部分装饰按现有资料估算。
 
+### 怎样核对实景
+
+点击方正广场可以看到博学楼西立面，点击学校大门可以从街道一侧看校名墙。选择祖冲之亭时，镜头落在博学楼和亭子之间。想核对方位或间距，可以切回俯视地图。
+
+三维模式中，选择中心花园、翠湖桥、博学楼或学校大门，点画面下方的脚印按钮，可分别从石阶、桥头、南门和校名墙附近观察细节。地面视角下仍可拖动和缩放。
+
+| 地点 | 照片或全景里可见的细节 | 建模依据 |
+| --- | --- | --- |
+| 博学楼 | 西侧玻璃幕墙、浅色石材框架、竖排楼名，南侧金属遮阳和门厅 | [广场侧照片](https://www.cnpp100.com/uploads/allimg/180910/1-1P9101G3460-L.jpg)、[方正广场实景](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100821)、[博学楼门口实景](https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100813) |
+| 学校大门 | 伸缩门、深色石墙、路桩和宿舍转角百叶 | [2022 年校门街景](https://commons.wikimedia.org/wiki/File:Second_High_School_Attached_to_Beijing_Normal_University_(20220324133310).jpg) |
+| 祖冲之亭 | 抱柱楹联、彩绘檐口、弧形坐凳、亭侧塑像和垂柳 | 校友提供的「二附真理」实景照，另见[校方校园风光](https://www.shsbnu.net/html/1/news/202006/n3073.html) |
+| 艺术宫 | 折角立面上的绿色浮雕和入口竖向金属构件 | [校方艺术宫外景](https://www.shsbnu.net/upload_dir/editor/201304/20130424152957895.jpg) |
+| 体育馆 | 主席台上方的八扇格栅窗、浅色装饰带和两侧长窗 | [运动会照片](https://www.sohu.com/a/338256316_774027)、[校方开学典礼](https://www.shsbnu.net/html/1/news/20230901/n3422.html) |
+
+立面构件由 [frontages.py](tools/blender/frontages.py) 生成。艺术宫浮雕和亭柱描金用照片中的可见轮廓重建，数据保存在 `arts-relief.json` 和 `inscriptions.json`。透视和遮挡会影响轮廓，柱联只复原可辨的笔画。照片拍摄时间不同，绿化、门扇开合和光线按场景表现调整。
+
+中心花园以「学子履印」实景和校友平面图为依据。沿溪缓坡带动石阶和树木一起起伏，水面、铺装和石刻基座保持水平。[PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 的模拟航拍用于对照群树疏密、林下光影与地面构图。树种、树高、坡度及部分屋顶设备均为估算。
+
 ## 浏览地图
 
 - 三维地图采用轻透视，可拖动旋转、滚轮缩放、右键拖动平移。触屏支持拖动与双指缩放。三维比例尺按视图中心附近的地面换算，俯视地图采用正北朝上的正交投影。
@@ -114,3 +132,5 @@ npm run dev
 感谢 **24 届 3 班陈青阳学长**提供高中本部校园平面图，帮助核对中心花园长亭、高尔夫练习区、建筑门位、外挂楼梯和部分楼内布置。
 
 感谢 **jin-yk** 提供 Metashape 室外实测图，帮助校正科创楼、科学楼及相邻步道的位置。他还建议三维地图采用透视投影，首页据此改用轻透视。[Issue #2](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) · [Issue #7](https://github.com/NemoArce2007/shsbnu-campus-map/issues/7)
+
+感谢 [**zyan0**](https://github.com/zyan0) 在 [PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 中提交 Blender 模拟航拍漫游和 52 秒环飞视频。中心花园的树冠分布、林下明暗和翠湖桥的地面视角都参考了他的作品。

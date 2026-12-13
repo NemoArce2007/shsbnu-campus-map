@@ -29,12 +29,23 @@ def setup():
     scene.world.use_nodes = True
     sky = scene.world.node_tree.nodes.get('Background')
     sky.inputs[0].default_value = (.64,.79,1,1)
-    sky.inputs[1].default_value = 1.02
+    sky.inputs[1].default_value = 1.42
+    # Warm diffuse skylight, with a clearer blue zenith above the roof line.
+    world = scene.world.node_tree
+    vector = world.nodes.new('ShaderNodeTexCoord')
+    axes = world.nodes.new('ShaderNodeSeparateXYZ')
+    ramp = world.nodes.new('ShaderNodeValToRGB')
+    world.links.new(vector.outputs['Generated'], axes.inputs[0])
+    world.links.new(axes.outputs['Z'], ramp.inputs[0])
+    ramp.color_ramp.elements[0].color = (.84,.91,1.,1.)
+    ramp.color_ramp.elements[1].position = .7
+    ramp.color_ramp.elements[1].color = (.18,.44,.9,1.)
+    world.links.new(ramp.outputs['Color'], sky.inputs[0])
     sun = bpy.data.lights.new('午后日光',type='SUN')
     sun.energy, sun.angle = 3.65, .068
     sunlight = bpy.data.objects.new(sun.name, sun)
     scene.collection.objects.link(sunlight)
-    sunlight.rotation_euler = Vector((112,124,-194)).to_track_quat('-Z','Y').to_euler()
+    sunlight.rotation_euler = Vector((154,-43,-194)).to_track_quat('-Z','Y').to_euler()
     studio = bpy.data.collections.new('摄影机与渲染背景')
     scene.collection.children.link(studio)
     def shot(name, point, offset, lens):
@@ -46,14 +57,28 @@ def setup():
         camera.location = point + Vector(offset)
         camera.rotation_euler = (-Vector(offset)).to_track_quat('-Z','Y').to_euler()
         return camera
-    scene.camera = camera = shot('校园全景', Vector((0,0,4)), (154,-338,314), 40)
+    scene.camera = camera = shot('校园全景', Vector((0,0,4)), (-154,-338,314), 40)
     camera.data.shift_y = -.035
     x, south, _ = PLAN['pavilion']
-    shot('祖冲之亭', Vector((x+.82,-south,2.09)), (1.21,6.29,1.92), 19.5)
+    shot('祖冲之亭', Vector((x+.82,-south,2.36)), (1.21,6.29,.04), 19.5)
+    # Soft bounce from the paving on the north side of the pavilion.
+    bounce = bpy.data.lights.new('步道漫反射',type='AREA')
+    bounce.energy, bounce.shape, bounce.size = 385, 'DISK', 4.8
+    fill = bpy.data.objects.new(bounce.name,bounce)
+    studio.objects.link(fill)
+    fill.location = Vector((x+1.7,-south+5.3,2.9))
+    fill.rotation_euler = Vector((-.6,-4,-.6)).to_track_quat('-Z','Y').to_euler()
+    shot('方正广场', at((493,199),11.15), (-34,7.1,-6), 24)
+    shot('主席台', at((415,434),6.6), (-39,6,-3), 24)
+    shot('艺术宫', at((849,454),7.5), (-25,4,-4), 24)
     a,b = PLAN['bridge']
-    shot('翠湖桥', at(a,.85).lerp(at(b,.85),.5), (-10,-2.8,4.3), 32)
-    shot('学校大门', at((58,184),2.7), (-31,-6.1,6.12), 30)
+    shot('翠湖桥', at(a,1.12).lerp(at(b,1.12),.5), (-12,-3.4,3.12), 29)
+    shot('学校大门', at((58,177),3.6), (-20,8,-.8), 26)
     shot('博学楼', at((689,203),10.5), (-21,-79,37), 28)
+    shot('博学楼南门', at((669,243),2.14), (0,-8.2,.12), 24)
+    shot('中心花园', at((689,386),2), (12,-73,91), 40)
+    shot('学子履印', at((633,301),1.31), (-10.07,.92,1.16), 24)
+    shot('桥头', at((732,329),1.04), (-1.60,9.16,.71), 24)
     shot('天文馆', at(PLAN['observatory'],22.4), (-7,-12,8), 38)
     # An unselected studio floor receives the model's shadow in Cycles only.
     floor = bpy.data.meshes.new('背景')
@@ -95,11 +120,13 @@ else:
     from materials import palettes
     from site_mesh import import_part
     import architecture
+    import frontages
     import landmarks
 
     palettes(PLAN)
     architecture.build()
     landmarks.build()
+    frontages.build()
     assemble()
     for item in PLAN['meshes']:
         if not item['reference']:

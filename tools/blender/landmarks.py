@@ -1,10 +1,16 @@
 """Curved garden structures, raised metal seams and the sliding observatory shutter."""
+import json
+from pathlib import Path
 from math import cos, sin, sqrt, pi, tau
 from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
 from geometry import PLAN, X, Y, Z, at, part
 
 
 def pavilion():
+    # Measured gold contours on the two curved boards in the supplied photo.
+    # No transcription or new text is needed for worn, partially legible strokes.
+    boards = json.loads(Path(__file__).with_name('inscriptions.json').read_text())
     x, south, turn = PLAN['pavilion']
     origin = Vector((x,-south,0))
     # The entrance and inscribed panel face 博学楼. Local +X is west here.
@@ -25,10 +31,12 @@ def pavilion():
     ornament = part('pavilion','雀替与彩绘','Paint','near')
     roof = part('pavilion','攒尖瓦顶',pick=True)
     tiles = part('pavilion','筒瓦与瓦当','Paint','near')
-    gold, red, green, blue = '#e5b458','#972f23','#246958','#20396c'
-    lathe(frame,[(2.14,.09),(2.14,.48),(2.163,.49),(2.163,.535),(.002,.535)],'#d3cdc2')
+    gold, red, green, blue = '#dfab5c','#91302b','#234846','#1b357d'
+    stone = part('pavilion','青石阶与铺地','Stone',pick=True)
+    lathe(stone,[(2.14,.09),(2.14,.48),(2.163,.49),(2.163,.535),(.002,.535)],'#ccc7bf')
     for r,h in [(2.76,.256),(2.45,.397)]:
-        lathe(frame,[(r,h-.152),(r,h-.046),(r+.015,h-.04),(r+.015,h),(r-.34,h)],'#dfd6c8',-.40,.80,18)
+        lathe(frame,[(r,h-.152),(r,h-.046),(r+.015,h-.04),(r+.015,h)],'#b2aba0',-.40,.80,24)
+        lathe(stone,[(r+.015,h),(r-.34,h)],'#ded9cf',-.40,.80,24)
         for a in [-.4,.4]:
             frame.face([p(a,r,h-.15),p(a,r,h),p(a,r-.34,h),p(a,r-.34,h-.15)],'granite')
     step = tau/6
@@ -40,8 +48,8 @@ def pavilion():
         foot = p(left,1.70,0)
         frame.rod(foot+Z*.53,foot+Z*3.45,.158,red,.146,24)
         for h, ht, r, r2, tint in [
-            (.537,.042,.203,.214,'granite'),(.579,.049,.214,.196,'cement'),
-            (.628,.071,.196,.156,'granite'),(2.65,.51,.159,.158,'#b84b21'),
+            (.537,.042,.21,.243,'#a29c91'),(.579,.084,.243,.226,'#ccc6bd'),
+            (.663,.076,.226,.162,'#ece8d9'),(2.65,.51,.159,.158,'#b84b21'),
             (2.71,.135,.162,.162,green),(3.16,.19,.161,.161,'#a84229')]:
             frame.rod(foot+Z*h,foot+Z*(h+ht),r,tint,r2,20)
         for h in [2.65,2.703,2.854,3.163,3.24,3.34]:
@@ -52,12 +60,20 @@ def pavilion():
                 ornament.box(foot+radial(b)*.168+Z*y,.047,.015,.032,gold,radial(b+pi/2))
             ornament.box(foot+radial(b)*.166+Z*2.775,.035,.011,.069,'#ebe3cf',radial(b+pi/2))
         if i in (0,1):
-            # The two dark, curved inscription panels are legible in outline only.
+            # Both scrolls follow the cylinder, including the gold strokes.
             for j in range(12):
                 aa = turn-.90+j*.15
                 b = foot+Vector((sin(aa),-cos(aa),0))*.176
                 c = foot+Vector((sin(aa+.15),-cos(aa+.15),0))*.176
-                frame.face([b+Z*.99,c+Z*.99,c+Z*2.594,b+Z*2.594],'#2f2427')
+                frame.face([b+Z*.99,c+Z*.99,c+Z*2.594,b+Z*2.594],'#211d23')
+            board = boards[i]
+            gilding = part('pavilion','抱柱楹联 · 描金','Alloy','near')
+            for stroke in board['strokes']:
+                loops = [[Vector((x,y,0)) for x,y in zip(path[::2],path[1::2])] for path in stroke]
+                points = [foot + radial((v.x/board['width']-.5)*1.19)*.181
+                          + Z*(2.515-1.431*v.y/board['height']) for loop in loops for v in loop]
+                for tri in tessellate_polygon(loops):
+                    gilding.face([points[j] for j in tri],'#f2bb69')
         if i:
             lathe(bench,[(1.44,.91),(1.90,.91),(1.90,1.002),(1.44,1.002),(1.44,.91)],red,left,step,14)
             lathe(bench,[(1.89,1.51),(2,1.51),(2,1.572),(1.89,1.572),(1.89,1.51)],'#b74b2f',left,step,14)
@@ -76,11 +92,18 @@ def pavilion():
                 ornament.box(bay(.635*j,1.606,3.022),.22,.04,.506,green,axis)
                 for k in range(6):
                     ornament.box(bay(.635*j,1.638,2.82+k*.078),.044,.023,.045,gold,axis)
-            # Nested lozenges on the non-inscribed sides.
-            for size,mat in [(.61,'#348899'),(.535,'#dd8443'),(.475,'#e6cf98'),(.404,blue)]:
-                d = 1.66-size*.1
-                ornament.face([bay(0,d,3.02-size*.415),bay(size,d,3.02),
-                               bay(0,d,3.02+size*.415),bay(-size,d,3.02)], mat)
+            # Polychrome framing and a small ink-coloured spray in the cartouche.
+            for k,mat in enumerate(('#cce4dc','#30679b','#ce5f31','#eabd6d',blue,'#edd29e')):
+                ornament.face([bay((.585-k*.029)*cos(tau*j/24),1.642+.003*k,
+                                   3.02+(.304-k*.021)*sin(tau*j/24)) for j in range(24)],mat)
+            for k in range(3):
+                for j in range(9):
+                    t = (j+.38*k)/10
+                    x,h = -.34+t*.62, 2.914+t*.13+.039*k+.056*sin(t*4+k)
+                    ornament.rod(bay(x,1.665,h),bay(x+.064,1.665,h+.015),.007,'#553b2e',sides=4)
+                    s = (-1)**(k+j)
+                    ornament.face([bay(x,1.664,h),bay(x+.018,1.668,h+s*.038),
+                                   bay(x+.08,1.668,h+s*.077),bay(x+.044,1.667,h+s*.02)],'#53634e')
         for h in (2.405,2.64):
             bands.box(bay(0,1.49,h),1.659,.088,.048,green,axis)
         for j in range(-3,4):
@@ -88,13 +111,20 @@ def pavilion():
             bands.box(bay(x,1.507,2.52),.032,.072,.232,green,axis)
             ornament.box(bay(x+.045,1.51,2.502),.094,.035,.021,gold,axis)
             ornament.box(bay(x+.09,1.51,2.552),.021,.035,.109,gold,axis)
-    lathe(bands,[(.002,3.32),(1.59,3.32),(1.62,3.35),(1.91,3.35),(1.94,3.39)],'#657c95')
-    lathe(bands,[(.05,3.308),(.59,3.308),(.6,3.32)],blue)
+    lathe(bands,[(.002,3.32),(1.60,3.32)],blue)
+    lathe(bands,[(1.60,3.32),(1.62,3.295),(1.89,3.29),(1.94,3.315),(1.94,3.415)],'#93aecd')
+    for i in range(60):
+        a = i*tau/60
+        tangent = radial(a+pi/2)
+        for j in (-1,1):
+            ornament.box(p(a,1.942,3.35)+tangent*(.029*j),.036,.008,.029,'#e8e3c4',tangent)
+            ornament.box(p(a+.041*j,1.77,3.284),.068,.025,.009,'#38618c',tangent)
+        ornament.box(p(a,1.74,3.284),.05,.04,.01,'#fcf2dc',tangent)
     for r in [.15,.53,.92,1.43,1.89]:
         lathe(ornament,[(r,3.308),(r+.024,3.307)],gold)
     lathe(roof,[(.002,3.4),(2.50,3.4),(2.66,3.465),(2.68,3.523)],'#64262a')
     profile = [(2.68,3.523),(2.34,3.546),(1.9,3.603),(1.5,3.688),(1.13,3.802),(.82,3.92),(.51,4.07),(.23,4.27)]
-    lathe(roof,profile,'#8b352d',count=96)
+    lathe(roof,profile,'#733137',count=96)
     for j in range(48):
         a = tau*j/48
         # Swept half-round caps, checked eave ends, and two stepped rafter tails.
@@ -104,11 +134,12 @@ def pavilion():
             s = .064*min(1,r/1.18)
             rings.append([p(a,r,h+.005+s*sin(k*pi/6))+tangent*(s*cos(k*pi/6)) for k in range(7)])
         for lo,hi in zip(rings,rings[1:]):
-            roof.connect(hi,lo,('#a34837','#b85b42','#9d3c30')[j%3])
+            roof.connect(hi,lo,('#89393b','#9c5148','#8a3f35')[j%3])
         tiles.rod(p(a,2.63,3.53),p(a,2.717,3.53),.066,'#aa503d',sides=12)
         tiles.rod(p(a,2.716,3.53),p(a,2.729,3.53),.041,'#77362f')
-        for r,h in [(2.27,3.337),(2.42,3.406)]:
-            tiles.box(p(a,r-.18,h),.083,.408,.08,'#88322a',tangent)
+        for r,h in [(2.27,3.298),(2.57,3.37)]:
+            tiles.box(p(a,r-.18,h),.093,.408,.09,'#792e28',tangent)
+            tiles.box(p(a,r-.18,h-.047),.084,.391,.01,'#506868',tangent)
             tiles.box(p(a,r+.03,h),.069,.02,.067,gold,tangent)
             tiles.box(p(a,r+.042,h),.045,.01,.044,blue,tangent)
     lathe(roof,[(.275,4.18),(.264,4.31),(.191,4.35),(.116,4.409),(.165,4.50),

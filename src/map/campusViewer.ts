@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mapBounds, petrifiedWoodPosition, places, toWorld, type Place } from '../data/campus'
 import { createCampusScene, type Architecture } from './campusScene'
 import { disposeScene } from './blenderCampus'
+import { facadeReflection } from './facadeReflection'
+import { walkViews } from './walkViews'
 import { atHeight } from './geometry'
 export { loadArchitecture } from './blenderCampus'
 
@@ -31,7 +33,7 @@ interface Flight {
 }
 
 const orbitDistance = 279
-const orbit = new THREE.Vector3(0.36, 1.02, 0.92).normalize().multiplyScalar(orbitDistance)
+const orbit = new THREE.Vector3(-0.42, .89, .98).normalize().multiplyScalar(orbitDistance)
 const overhead = new THREE.Vector3(0, orbitDistance, 0.0279)
 const home = new THREE.Vector3(0.1, 3.4, 0)
 const mapMaxZoom = 10.8
@@ -41,10 +43,11 @@ const closeUpZoom = new Map([
 ])
 const monumentViews = new Map(Object.entries({
   // Frame each facade in metres so a tall phone still sees the ends of the building.
-  gate: { direction: new THREE.Vector3(-1, .34, .24), elevation: 2.25, halfHeight: 10, halfWidth: 21 },
+  gate: { direction: new THREE.Vector3(-1, .036, -.39), elevation: 3.21, halfHeight: 6.95, halfWidth: 12.4, radius: 22 },
+  square: { direction: new THREE.Vector3(-1, .071, -.21), elevation: 11, halfHeight: 15.15, halfWidth: 19, radius: 34.5 },
   dorm: { direction: new THREE.Vector3(1, .55, .54), elevation: 13, halfHeight: 34, halfWidth: 56 },
   canteen: { direction: new THREE.Vector3(.58, .64, 1), elevation: 5.6, halfHeight: 25, halfWidth: 41 },
-  art: { direction: new THREE.Vector3(-1, .53, -.23), elevation: 7.2, halfHeight: 16, halfWidth: 19 },
+  art: { direction: new THREE.Vector3(-1, .12, -.23), elevation: 7.65, halfHeight: 10.65, halfWidth: 14.7, radius: 27 },
   boxue: { direction: new THREE.Vector3(-.25, .65, 1), elevation: 10, halfHeight: 31, halfWidth: 61 },
   zhipu: { direction: new THREE.Vector3(-.28, .59, -1), elevation: 7, halfHeight: 21, halfWidth: 38 },
   hall: { direction: new THREE.Vector3(.82, .92, -1), elevation: 8, halfHeight: 17, halfWidth: 21 },
@@ -53,20 +56,20 @@ const monumentViews = new Map(Object.entries({
   science: { direction: new THREE.Vector3(-.21, .66, 1), elevation: 10.5, halfHeight: 24, halfWidth: 34 },
   staff: { direction: new THREE.Vector3(.35, .67, 1), elevation: 8, halfHeight: 26, halfWidth: 44 },
   observatory: { direction: new THREE.Vector3(-.43, .72, .84), elevation: 22.3, halfHeight: 6.6, halfWidth: 7.8, radius: 18 },
-  bridge: { direction: new THREE.Vector3(-1, .61, .26), elevation: .77, halfHeight: 4.25, halfWidth: 5.8, radius: 12.7 },
+  bridge: { direction: new THREE.Vector3(-1, .27, .29), elevation: 1.11, halfHeight: 3.92, halfWidth: 5.65, radius: 12.2 },
   'garden-veranda': { direction: new THREE.Vector3(-.64, .77, -.91), elevation: 1.58, halfHeight: 5.3, halfWidth: 7.1, radius: 13.9 },
-  pavilion: { direction: new THREE.Vector3(0.21, 0.34, -1), elevation: 2.17, halfHeight: 4.08, halfWidth: 4.87, radius: 6.96 },
-  gym: { direction: new THREE.Vector3(-1, 0.68, 0.2), elevation: 5.25, zoom: 6.05 },
-  garden: { direction: new THREE.Vector3(0.21, 0.88, 1), elevation: 1.2, zoom: 4.8 },
+  pavilion: { direction: new THREE.Vector3(0.21, .045, -1), elevation: 2.17, halfHeight: 3.45, halfWidth: 4.63, radius: 6.68 },
+  gym: { direction: new THREE.Vector3(-1, .105, .13), elevation: 6.5, halfHeight: 12.25, halfWidth: 28.4, radius: 39 },
+  garden: { direction: new THREE.Vector3(.19, 1.32, 1), elevation: 2.4, halfHeight: 29.5, halfWidth: 35.5 },
   'garden-golf': { direction: new THREE.Vector3(-0.62, 1.12, -1), elevation: 1.75, halfHeight: 14.6, halfWidth: 17.5 },
   // Keep the viewpoint between the garden trees and the tables.
   'table-tennis': { direction: new THREE.Vector3(0.24, 0.63, -1), elevation: 0.68, halfHeight: 3.85, halfWidth: 5.95, radius: 9.6 },
-  pond: { direction: new THREE.Vector3(-0.43, 0.67, 1), elevation: 0.81, zoom: 15.7 },
+  pond: { direction: new THREE.Vector3(-1, .73, .26), elevation: .81, halfHeight: 5.9, halfWidth: 7.95, radius: 13.5 },
   basketball: { direction: new THREE.Vector3(0.17, 3.65, 1), elevation: 1.1, zoom: 3.65 },
-  // Look over 博学楼 from the north so the inscription is visible at the normal orbit radius.
-  'motto-stone': { direction: new THREE.Vector3(-0.28, 2.72, -1), elevation: 0.95, zoom: 18 },
+  // Stay between the courtyard and the inscription, below the tree crowns.
+  'motto-stone': { direction: new THREE.Vector3(-.19, .28, -1), elevation: .93, halfHeight: 2.26, halfWidth: 3.13, radius: 6.3 },
   'petrified-wood': { direction: new THREE.Vector3(-0.21, 0.49, -1), elevation: 0.91, halfHeight: 2.21, halfWidth: 2.28, radius: 5.82 },
-  'three-sails': { direction: new THREE.Vector3(-0.55, 0.99, 1), elevation: 1.91, zoom: 8.8 },
+  'three-sails': { direction: new THREE.Vector3(-.39, .28, 1), elevation: 1.92, halfHeight: 3.13, halfWidth: 3.47, radius: 5.95 },
 }))
 const [west, north] = toWorld([mapBounds.west, mapBounds.north])
 const [east, south] = toWorld([mapBounds.east, mapBounds.south])
@@ -85,7 +88,7 @@ function frustumHeight(width: number, height: number, mode: ViewMode): number {
   const narrow = width < 650
   const aspect = width / height
   const horizontalFill = narrow ? 0.94 : 0.9
-  const vertical = Math.max(size.x / (aspect * horizontalFill), size.y / (narrow ? 0.76 : 0.81))
+  const vertical = Math.max(size.x / (aspect * horizontalFill), size.y / (narrow ? 0.76 : 0.88))
   if (mode === 'plan') return vertical
 
   // At the overview angle limit, camera distance grows with the height of the frame.
@@ -115,7 +118,9 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
 
-  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail } = createCampusScene(architecture)
+  const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail, frameSun, rise } = createCampusScene(architecture)
+  const reflections = architecture ? facadeReflection(scene) : undefined
+  const haze = new THREE.Fog('#dceafe', 26, 269)
   const viewProjection = new THREE.Matrix4()
   const visibleArea = new THREE.Frustum()
   // Both views use the same pan, orbit and zoom controls for framing.
@@ -135,7 +140,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
   controls.panSpeed = 0.82
   controls.zoomToCursor = true
   controls.minPolarAngle = 0.3
-  controls.maxPolarAngle = 1.25
+  controls.maxPolarAngle = 1.54
   controls.minZoom = 0.57
   controls.maxZoom = mapMaxZoom
   controls.maxTargetRadius = 155
@@ -166,6 +171,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
   let layers: Layers = { labels: true, boundaries: false, context: true }
   let active: Place | undefined
   let autoFrame = false
+  let walk = false
   let flight: Flight | undefined
   let frame = 0
   let animationTimer = 0
@@ -196,14 +202,20 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
     // Put the eye on the garden walk for this close-up.
     const local = distance < orbitDistance - 0.01
     const fullDistance = Math.max(orbitDistance, halfHeight * Math.max(1, aspect) / perspectiveHalfAngle)
-    const viewDistance = local ? THREE.MathUtils.lerp(distance, fullDistance, THREE.MathUtils.smoothstep(halfHeight, 5.35, 24))
+    const pullback = THREE.MathUtils.smoothstep(halfHeight, Math.max(5.35, .86 * distance), Math.max(24, 1.8 * distance))
+    const viewDistance = local ? THREE.MathUtils.lerp(distance, fullDistance, pullback)
       : fullDistance
     // Tilt up over the roof on the way out, instead of passing through the
     // teaching block when the user backs away from the entrance.
     const clearance = Math.max(0.245, 6.62 / viewDistance)
-    if (local && -eyeOffset.z > clearance * distance) {
+    if (local && !walk && distance < 20 && -eyeOffset.z > clearance * distance) {
       eyeOffset.z = -clearance * distance
       eyeOffset.y = Math.sqrt(Math.max(0, distance ** 2 - eyeOffset.x ** 2 - eyeOffset.z ** 2))
+    }
+    // Raise the eye as the street view widens, preserving its azimuth.
+    if (local && pullback > 0) {
+      const y = Math.max(eyeOffset.y, .62 * distance * Math.sqrt(pullback))
+      eyeOffset.setY(0).setLength(Math.sqrt(Math.max(0, distance ** 2 - y ** 2))).setY(y)
     }
     const depthShift = viewDistance - distance
 
@@ -255,6 +267,16 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
   }
 
   function focus(place: Place, animate = true): void {
+    const ground = walk && view === 'orbit' ? walkViews[place.id] : undefined
+    if (ground) {
+      const target = atHeight(ground.lookAt, ground.height)
+      const offset = atHeight(ground.eye, 1.75 + rise(ground.eye)).sub(target)
+      const zoom = Math.min(camera.top / ground.halfHeight, camera.right / ground.halfWidth)
+      controls.maxZoom = Math.max(mapMaxZoom, zoom * 1.15)
+      autoFrame = true
+      move(target, zoom, animate, offset, offset.length())
+      return
+    }
     const monument = view === 'orbit' ? monumentViews.get(place.id) : undefined
     autoFrame = Boolean(monument?.halfHeight)
     const elevation = view === 'plan' ? 0 : monument?.elevation ?? Math.max(2, place.height * 0.46)
@@ -264,20 +286,23 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
     controls.maxZoom = Math.max(mapMaxZoom, zoom * 1.15)
     const target = atHeight(place.at, elevation)
     if (monument && place.id === 'pavilion') target.x += 0.8
-    if (monument && place.id === 'gate') target.z += 7.1
+    if (monument && place.id === 'gate') target.z += 5.2
+    if (monument && place.id === 'square') target.copy(atHeight([491, 200], elevation))
     if (monument && place.id === 'art') target.x -= 4
     if (monument && place.id === 'gym') target.x -= 12.1
+    if (monument && place.id === 'garden') target.copy(atHeight([689, 386], elevation))
     move(target, zoom, animate, direction, monument?.radius ?? orbitDistance)
   }
 
   function setMode(next: ViewMode): void {
     if (view === next) return
+    walk = false
     view = next
     flight = undefined
     const top = view === 'plan'
     controls.enableRotate = !top
     controls.minPolarAngle = top ? 0 : 0.3
-    controls.maxPolarAngle = top ? 0.0001 : 1.25
+    controls.maxPolarAngle = top ? 0.0001 : 1.54
     controls.mouseButtons.LEFT = top ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE
     controls.touches.ONE = top ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE
     controls.target.copy(home)
@@ -293,8 +318,8 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
     const ordered = active ? [active, ...labelPlaces.filter((place) => place.id !== active?.id)] : labelPlaces
     const drawn: Array<{ x: number; y: number; w: number }> = []
     const compact = width < 610
-    const closeUp = view === 'orbit' && perspectiveCamera.position.distanceTo(controls.target) < 12
-    const budget = camera.zoom > 1.25 ? 24 : compact ? 8 : 17
+    const closeUp = view === 'orbit' && perspectiveCamera.position.distanceTo(controls.target) < 45
+    const budget = camera.zoom > 1.25 ? 24 : compact ? 8 : 13
     const placements = compact
       ? [[0, 5], [-25, 27], [25, 27]]
       : [[0, 6], [0, 38], [-38, 17], [38, 17]]
@@ -303,7 +328,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
       if (!label) continue
       const focused = place.id === active?.id
       const anchor = labelAnchors.get(place.id)
-      if (((!layers.labels || closeUp) && !focused) || !anchor || (!focused && drawn.length >= budget)) {
+      if (walk || ((!layers.labels || closeUp) && !focused) || !anchor || (!focused && drawn.length >= budget)) {
         label.dataset.visible = 'false'
         continue
       }
@@ -383,10 +408,16 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
     const detail = String(camera.zoom > 1.5)
     if (viewport.dataset.detail !== detail) viewport.dataset.detail = detail
     updateDetail(density)
+    const nearEye = view === 'orbit' && perspectiveCamera.position.distanceToSquared(controls.target) < 65 ** 2
+    scene.fog = nearEye ? haze : null
+    if (frameSun(controls.target, nearEye && !flight ? Math.max(camera.top, camera.right) / camera.zoom : Infinity)) {
+      renderer.shadowMap.needsUpdate = true
+    }
     viewProjection.multiplyMatrices(renderedCamera.projectionMatrix, renderedCamera.matrixWorldInverse)
     visibleArea.setFromProjectionMatrix(viewProjection)
     const waving = animate && visibleArea.intersectsObject(plazaFlag.cloth)
     if (waving) plazaFlag.wave(time)
+    reflections?.update(renderer, renderedCamera, controls.target, viewProjection, !!frame)
     const rippling = lake.update(renderer, scene, renderedCamera, viewProjection, visibleArea, density, time, animate, !!frame)
     if ((waving || rippling) && !frame) animationTimer = window.setTimeout(schedule, 32)
     renderer.render(scene, renderedCamera)
@@ -481,7 +512,8 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
       boundaries.visible = next.boundaries
       schedule()
     },
-    select(place: Place | undefined) {
+    select(place: Place | undefined, ground = false) {
+      walk = !!(ground && place && walkViews[place.id] && view === 'orbit')
       const previous = active
       active = place
       if (previous) {
@@ -505,6 +537,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
       else move(controls.target.clone(), camera.zoom * factor)
     },
     home() {
+      walk = false
       autoFrame = false
       flight = undefined
       controls.maxZoom = mapMaxZoom
@@ -531,6 +564,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
       canvas.removeEventListener('pointermove', hover)
       canvas.removeEventListener('webglcontextlost', contextLost)
       disposeScene(scene)
+      reflections?.dispose()
       lake.dispose()
       renderer.dispose()
       canvas.remove()

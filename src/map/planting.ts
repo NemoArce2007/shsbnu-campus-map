@@ -91,7 +91,8 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
   const foliage: { matrix: THREE.Matrix4; color: THREE.Color }[] = []
   const stems = details()
   const random = seeded(3724)
-  const palette = ['#5a884b', '#86a856', '#427247', '#96ad46']
+  const palette = ['#568047', '#85a44d', '#3f714b', '#8ea447',
+    '#40643b', '#727f37', '#607f4b', '#b18c39', '#c36431', '#476948']
   function lamp(p: Point) {
     const at = (h: number) => atHeight(p, h + rise(p))
     stems.rod(at(0.12), at(0.4), 0.13, '#877e6c', 0.095)
@@ -109,17 +110,47 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
     for (const h of [0.21, 0.36, 0.51]) stems.box(base.x, h, base.z, 1.62, 0.04, 1.34, '#b7875d', 0.06)
     stems.box(base.x, 0.54, base.z, 1.48, 0.05, 1.21, '#514532', 0.06)
   }
-  function bush(p: Point, y: number, r: number, height: number, tint: number) {
+  function crownAt(center: THREE.Vector3, r: number, height: number, tint: number, tone = 1) {
     const transform = new THREE.Object3D()
-    transform.position.copy(atHeight(p, y + rise(p)))
+    transform.position.copy(center)
     transform.rotation.y = random() * Math.PI * 2
     transform.scale.set(r, height, r * (0.82 + random() * 0.22))
     transform.updateMatrix()
-    const color = new THREE.Color(palette[tint]).multiplyScalar(0.9 + random() * 0.24)
+    const color = new THREE.Color(palette[tint]).multiplyScalar(tone * (0.9 + random() * 0.24))
     foliage.push({ matrix: transform.matrix, color })
+  }
+  function bush(p: Point, y: number, r: number, height: number, tint: number) {
+    crownAt(atHeight(p, y + rise(p)), r, height, tint)
     shade(p, r * 1.6)
   }
-  function tree(p: Point, scale: number, tint: number) {
+  // A spreading garden tree forks below the crown. Its branch tips carry
+  // separate, overlapping sprays, all instanced with the clipped hedge leaves.
+  function gardenTree(p: Point, radius: number, height: number, tint: number) {
+    const base = atHeight(p, rise(p) + .065)
+    const at = (a: number, r: number, y: number) =>
+      base.clone().add(new THREE.Vector3(Math.cos(a)*r, y, Math.sin(a)*r))
+    const stem = .052 + radius * .041
+    const angle = random() * Math.PI * 2
+    const painted = at(angle, .06, 1.12)
+    const joint = at(angle, .29, height * .37)
+    stems.rod(base, painted, stem * 1.15, '#d5ccbb', stem * .94, 8)
+    stems.rod(painted, joint, stem * .95, '#605140', stem * .79, 7)
+    const broad = radius > 2.65
+    const branches = broad ? 5 : 3
+    for (let k = 0; k < branches; k++) {
+      const a = angle + k * 2 * Math.PI / branches + random() * .43
+      const extent = radius * (.46 + random() * .21)
+      const end = at(a, extent, height * (.78 + random() * .24))
+      const fork = at(a-.31, extent * .72, height * (.49 + .13 * random()))
+      stems.rod(joint, fork, stem*.60, '#5f4d38', stem*.39, 6)
+      stems.rod(fork, end, stem*.41, '#6c5842', .018, 5)
+      const r = radius * (.42 + random()*.21)
+      crownAt(end, r, r * (broad ? .89 : 1.24), tint, .84 + random() * .24)
+    }
+    crownAt(at(angle, .28, height*1.086), radius*.69, broad ? radius*.65 : height*.40, tint, 1.14)
+    shade(p, radius * 1.35)
+  }
+  function tree(p: Point, scale: number, tint: number, avenue = false) {
     const height = (3.95 + random() * 1.14) * scale
     const radius = (1.95 + random() * 0.41) * scale
     const at = (y: number) => atHeight(p, y + rise(p))
@@ -137,7 +168,12 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
       stems.rod(elbow, tip.add(new THREE.Vector3(.63 * Math.sin(a), -.43, -.63 * Math.cos(a))),
         .043 * scale, '#604b39', .016 * scale, 5)
     }
-    bush(p, height, radius, radius * (1 + random() * 0.31), tint)
+    const shape = 1 + random() * 0.31
+    if (avenue) {
+      bush(p, height * 1.14, radius * .57, radius * 1.61, tint)
+    } else {
+      bush(p, height, radius, radius * shape, tint)
+    }
   }
   function finish() {
     const { core, leaves } = crown()
@@ -156,7 +192,7 @@ export function planting(map: THREE.Group, shade: (point: Point, radius: number)
     }
     map.add(stems.mesh())
   }
-  return { tree, bush, lamp, planter, finish }
+  return { tree, gardenTree, bush, lamp, planter, finish }
 }
 
 // Small clumps of arching leaves frame the statue and the waterline.
@@ -171,9 +207,14 @@ export function gardenGrass(rise: (p: Point) => number) {
   const tint = new THREE.Color()
   const blade = [[0.01, 0, -1], [0.01, 0, 1], [0.29, 0.76, -0.52], [0.29, 0.76, 0.52], [0.83, 0.91, 0]]
   for (const [x, z, radius, count] of [
+    [769, 267, 4.8, 190], [778, 273, 5.3, 220], [764, 261, 2.6, 70],
+    [772, 265, 3.5, 122], [744, 265, 3.1, 86], [779, 280, 5.3, 102],
     [771, 273, 3.4, 87], [767.5, 275, 2.1, 36], [748, 267, 2.4, 32],
     [751, 297, 3.5, 32], [775, 300, 3.1, 41], [764, 349, 2.8, 37],
     [685, 347, 4.8, 39], [610, 346, 3.9, 31], [638, 350, 4, 39],
+    [601, 307, 3.9, 48], [611, 306, 2.6, 29], [617, 301, 2.1, 21],
+    [629, 305, 3.5, 49], [629, 323, 3.8, 48], [639, 319, 3.7, 34],
+    [645, 288, 3.8, 38], [677, 382, 4.1, 51], [652, 414, 4.8, 33],
   ]) {
     for (let i = 0; i < count; i++) {
       const r = Math.sqrt(random()) * radius

@@ -6,6 +6,28 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { createServer } from 'vite'
 
+// Verify the interpolated surface beneath the walks and landmark bases.
+function checkGarden(plan, { geometry, rise }) {
+  function profile(line, closed = false) {
+    const segments = closed ? [...line, line[0]] : line
+    return segments.slice(1).flatMap((end, i) => {
+      const start = segments[i]
+      const steps = Math.ceil(Math.hypot(end[0] - start[0], end[1] - start[1])) || 1
+      return Array.from({ length: steps + 1 }, (_, j) =>
+        rise(start.map((coord, k) => coord + (end[k] - coord) * j / steps)))
+    })
+  }
+  const flat = [
+    ...plan.gardenPaths.flatMap(path => profile(path.points)),
+    ...[plan.cuihuWater, plan.westGardenWater, plan.golfGreen].flatMap(ring => profile(ring, true)),
+    ...[plan.mottoStonePosition, plan.petrifiedWoodPosition, plan.sailsPosition].map(rise),
+  ]
+  assert(flat.every(h => Math.abs(h) < .001), 'The garden slopes overlap a path, pond or landmark')
+  const heights = plan.gardenStepPaths.flatMap(path => profile(path))
+  assert(heights.every(Number.isFinite) && Math.max(...heights) > .2, 'Missing relief along the stones')
+  geometry.dispose()
+}
+
 // Re-open the compressed, self-contained web asset, including after manual Blender edits.
 export async function checkModel(path) {
   await MeshoptDecoder.ready
@@ -25,6 +47,8 @@ export async function checkModel(path) {
   let plan
   try {
     plan = await vite.ssrLoadModule('/src/data/campus.ts')
+    const { gardenTerrain } = await vite.ssrLoadModule('/src/map/gardenTerrain.ts')
+    checkGarden(plan, gardenTerrain())
   } finally {
     await vite.close()
   }

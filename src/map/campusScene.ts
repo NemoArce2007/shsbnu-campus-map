@@ -5,6 +5,7 @@ import { gardenTerrain } from './gardenTerrain'
 import { gardenRocks } from './gardenRocks'
 import { landscapeMaterials } from './surfaces'
 import { gardenGrass, planting } from './planting'
+import { weepingWillow } from './willow'
 import { petrifiedWood } from './petrifiedWood'
 import { addPavilion } from './pavilion'
 import { sportsEquipment } from './sportsEquipment'
@@ -31,7 +32,7 @@ const colors = {
   track: '#bc604f', trackEdge: '#ae5748', trackLine: '#f3dfc7', fieldLine: '#f1f0d5',
   turf1: '#658c56', turf2: '#71995e', turfEdge: '#527848',
   court: '#336fad', courtKey: '#51a9bc', badminton: '#629885',
-  park: '#94ae65', parkDark: '#88a65e', gardenPaving: '#d3cabb', golfFringe: '#6e9353', golfTurf: '#74ab55',
+  park: '#7da759', parkDark: '#689045', gardenPaving: '#d3cabb', golfFringe: '#6e9353', golfTurf: '#74ab55',
   shore: '#99917c', runner: '#ad3d32',
   bridgeStone: '#dbcebb', bridgeDeck: '#c3b09e',
   footstep: '#a0a3a1',
@@ -64,9 +65,9 @@ export function createCampusScene(architecture?: Architecture) {
 
   scene.add(map)
   map.add(context, boundaries)
-  scene.add(new THREE.HemisphereLight('#e6f2ff', '#dfccb6', 1.72))
-  const sun = new THREE.DirectionalLight('#fff0d6', 2.28)
-  sun.position.set(-147, 194, 121)
+  scene.add(new THREE.HemisphereLight('#e0edff', '#e3cbb6', 1.84))
+  const sun = new THREE.DirectionalLight('#fff1d8', 2.69)
+  sun.position.set(-166, 206, 96)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.left = -163
@@ -78,7 +79,23 @@ export function createCampusScene(architecture?: Architecture) {
   sun.shadow.normalBias = 0.097
   sun.shadow.bias = -0.00012
   sun.shadow.radius = 2.1
-  scene.add(sun)
+  scene.add(sun, sun.target)
+  const sunlight = sun.position.clone()
+  // Reuse one shadow map. Narrow its frustum when a street-level view settles,
+  // so a 10 cm window reveal no longer shares a texel with the whole facade.
+  function frameSun(target: THREE.Vector3, extent: number) {
+    const radius = extent < 14 ? 28 : extent < 40 ? 64 : 163
+    const local = radius < 163
+    if (radius === sun.shadow.camera.right && (!local || sun.target.position.distanceTo(target) < radius * .20)) return false
+    if (local) sun.target.position.copy(target)
+    else sun.target.position.set(0, 0, 0)
+    sun.position.copy(sunlight).add(sun.target.position)
+    Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = .097 * radius / 163
+    sun.shadow.bias = -.00012 * radius / 163
+    return true
+  }
 
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1500, 1500), new THREE.ShadowMaterial({ opacity: 0.19 }))
   shadow.rotation.x = -Math.PI / 2
@@ -312,9 +329,12 @@ export function createCampusScene(architecture?: Architecture) {
   for (const { points, width } of gardenPaths) stripe(points, width, 0.137, 'gardenPaving')
   sheet(circle(gardenJunction, 7, 8), 0.138, 'gardenPaving')
 
-  const slopes = new THREE.Mesh(terrain.geometry, finish('parkDark'))
+  const groundCover = finish('parkDark').clone()
+  groundCover.vertexColors = true
+  const slopes = new THREE.Mesh(terrain.geometry, groundCover)
   slopes.receiveShadow = true
   map.add(slopes)
+  mark(slopes, 'garden')
   const rocks = gardenRocks()
   function waterBoundary(points: Point[]): Point[] {
     const curve = new THREE.CatmullRomCurve3(openRing(points).map(([x, z]) => new THREE.Vector3(x, 0, z)), true)
@@ -326,6 +346,10 @@ export function createCampusScene(architecture?: Architecture) {
       const a = edge[i]
       const b = edge[i + 1]
       const at = mix(a, b, 0.5)
+      // The water is a few centimetres above the lawn in the map's stack.
+      // Give the coping a solid edge when viewed from the approach to the bridge.
+      cuboid(at, .113, distance(a, b) + .04, .089, .38, 'shore',
+        Math.atan2(a[1] - b[1], b[0] - a[0]))
       // The channel continues below the bridge, with no coping across its ramps.
       if (at[0] > 722 && at[0] < 741 && at[1] > 313 && at[1] < 345) continue
       rocks.bank(a, b)
@@ -364,10 +388,13 @@ export function createCampusScene(architecture?: Architecture) {
         // Use the high edge of the grass, not a uniform stack of raised blocks.
         const dx = Math.sin(yaw) * stepWidth * 0.5 / distanceToWorld(1)
         const dz = Math.cos(yaw) * stepWidth * 0.5 / distanceToWorld(1)
-        const high = Math.max(terrain.rise(at), terrain.rise([at[0] + dx, at[1] + dz]), terrain.rise([at[0] - dx, at[1] - dz]))
-        const top = 0.16 + high
-        const bottom = Math.max(0.054, high - 0.26)
-        cuboid(at, (top + bottom) / 2, 0.42, top - bottom, stepWidth, 'footstep', yaw)
+        const corners = [terrain.rise(at)]
+        for (const lateral of [-1, 1]) for (const ahead of [-.47, .47]) {
+          corners.push(terrain.rise([at[0] + lateral*dx + ahead*dz, at[1] + lateral*dz - ahead*dx]))
+        }
+        const top = .147 + Math.max(...corners)
+        const bottom = .065 + Math.min(...corners)
+        cuboid(at, (top + bottom) / 2, .40, top - bottom, stepWidth, 'footstep', yaw)
         nextStep += 0.825
       }
       traveled += length
@@ -423,6 +450,9 @@ export function createCampusScene(architecture?: Architecture) {
 
 
   addGardenMonuments(map, mark)
+  for (const dx of [-5, 0, 5]) {
+    landscape.shade.spot([mottoStonePosition[0] + dx, mottoStonePosition[1] - .12 * dx], 1.29)
+  }
   const wood = petrifiedWood()
   wood.position.copy(atHeight(petrifiedWoodPosition, 0.116))
   // The marker is on local +Z. Turn it toward the south facade of 博学楼.
@@ -477,16 +507,42 @@ export function createCampusScene(architecture?: Architecture) {
     for (let i = 0; i <= count; i++) {
       const at = mix(a, b, i / count)
       if (!plantingSpace(at)) continue
-      plants.tree(at, 0.92 + random() * 0.27, i % 3)
+      plants.tree(at, 1.26 + random() * 0.54, i % 3, true)
       plants.planter(at)
     }
   }
-  const gardenTrees: Point[] = [
-    [582, 291], [610, 288], [641, 283], [678, 288], [701, 302], [792, 283], [804, 307], [807, 346],
-    [766, 363], [788, 358], [713, 490], [686, 486], [661, 485], [599, 504], [590, 463], [590, 426],
-    [595, 378], [598, 348], [621, 360], [635, 383], [681, 366], [714, 394], [704, 408], [681, 465], [699, 452],
+  // Crown groups are a visual study of the garden and PR #12's simulated
+  // aerials. Positions are approximate. Trunks must still pass the site checks.
+  const grove: [number, number, number, number, number][] = [
+    // 北缘，给伯仲硅木、校训石和入亭一面留出空地。
+    [611,282,3.23,6.52,4], [632,283,3.1,5.97,5], [649,280,2.65,5.7,6],
+    [698,284,3.55,6.25,9], [707,303,1.68,4.24,7],
+    // 西岸，林下露出蜿蜒的学子履印和水道。
+    [580,310,4.14,7.19,4], [597,321,3.48,6.11,5], [583,341,3.58,6.62,9],
+    [596,356,2.02,5.26,7], [585,374,4.44,6.82,4], [604,381,2.51,5.36,6],
+    [639,378,2.75,4.76,9], [638,325,1.63,3.82,5],
+    // 南侧林带随长亭后方的草坡展开。
+    [588,413,3.77,6.18,6], [612,419,2.5,5.63,5], [583,438,3.72,6.1,5],
+    [604,445,4.14,6.86,4], [632,442,2.29,4.35,6], [592,465,3.26,5.2,9],
+    [613,462,2.04,4.78,5], [592,504,3.08,5.78,6], [613,503,2.41,4.9,4],
+    [649,495,3.49,6.51,4], [669,476,3.23,5.79,9], [686,497,4.22,6.92,4],
+    [693,469,3.76,5.82,6], [711,486,3.44,7.1,9], [714,451,2.56,4.67,7],
+    [682,456,1.78,4.37,4], [703,406,3.03,6.2,5], [714,388,2.65,5.2,4],
+    // 留出湖心、桥头与练习场的开口。
+    [793,285,3.04,6.11,4], [798,301,3.15,5.92,5], [799,328,1.84,4.77,7],
+    [785,364,3.17,5.56,5], [758,363,2.64,5.37,4],
+    [745,355,2.62,4.86,6], [782,293,1.49,3.12,8],
+    // 石阶内弯保留小树，较高的树冠落在两处草坡上。
+    [675,310,1.85,4.43,7], [646,316,2.11,4.15,6], [677,377,3.17,5.89,4],
+    [665,412,3.69,6.26,9], [637,418,3.22,5.15,5],
+    [587,389,2.27,4.57,4], [602,426,1.67,4.58,7],
   ]
-  for (const [index, point] of gardenTrees.entries()) tree(point, 0.85 + random() * 0.42, index % 3)
+  for (const [x,z,r,h,tint] of grove) {
+    if (plantingSpace([x,z])) plants.gardenTree([x,z], r, h, tint)
+  }
+  const willow: Point = [739, 281]
+  map.add(weepingWillow(willow, terrain.rise(willow)))
+  landscape.shade.spot(willow, 3.18)
   for (const [index, point] of ([[91, 643], [95, 603], [88, 545], [87, 491], [74, 433], [73, 389], [967, 143], [974, 170], [966, 205], [975, 367], [975, 413], [978, 455], [978, 493], [364, 698], [391, 705], [415, 708], [422, 681], [420, 648], [682, 652], [715, 637]] as Point[]).entries()) {
     tree(point, 0.68 + random() * 0.26, index % 3)
   }
@@ -502,7 +558,28 @@ export function createCampusScene(architecture?: Architecture) {
     plants.bush([x, z], 0.57, 0.75, 0.62, 3)
   }
   for (const [x, z] of [[743, 280], [747, 284], [755, 286], [763, 285], [770, 281]]) {
-    plants.bush([x, z], 1.08, 1.22, 1.39, 2)
+    plants.bush([x, z], 1.25, 1.27, 1.53, 2)
+  }
+  // Layer the edges of the lawn. Keep the porch, inscriptions and stream open.
+  for (const [x, z, radius, height] of [
+    [745, 290, 1.8, 2.6], [767, 286, 1.65, 2.33], [777, 286, 1.7, 2.34],
+    [754, 291, 1.2, 1.9], [760, 291, 1.6, 2.4], [794, 293, 1.8, 2.2],
+    [716, 300, 1.8, 1.7], [703, 301, 1.6, 1.2], [641, 287, 1.8, 1.45],
+    [810, 330, 1.15, 3.1], [804, 349, 1.1, 2.9], [791, 356, 1.3, 3.1],
+  ]) {
+    const p: Point = [x, z]
+    if (plantingSpace(p)) plants.bush(p, height * .87, radius, height, 2)
+  }
+  // Upright shrubs at the gallery, on the paved strip outside the practice net.
+  for (const p of [[827, 449], [833, 449], [839, 449]] as Point[]) plants.bush(p, 1.58, .62, 1.67, 2)
+  for (const [x,z] of [
+    [601, 358], [633, 388], [648, 369], [785, 348], [790, 310], [743, 292], [771, 280], [779, 271],
+    [593, 318], [601, 311], [629, 324], [683, 379], [635, 417], [652, 413], [604, 459], [695, 311],
+  ]) {
+    for (let i = 0; i < 6; i++) {
+      const p: Point = [x + 4.5 * Math.sin(i), z + 3.2 * Math.cos(i)]
+      if (plantingSpace(p)) plants.bush(p, .39, .54 + .19 * random(), .38 + .23 * random(), i % 3 ? 0 : 1)
+    }
   }
   landscape.shade.spot([772, 271], 0.95)
 
@@ -548,5 +625,5 @@ export function createCampusScene(architecture?: Architecture) {
   }
   plants.finish()
 
-  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail }
+  return { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, updateDetail, frameSun, rise: terrain.rise }
 }

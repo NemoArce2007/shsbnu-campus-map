@@ -27,8 +27,16 @@ export function gardenRocks() {
     }
   }
   function mesh() {
-    const instanced = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1),
-      new THREE.MeshStandardMaterial({ roughness: 0.89, flatShading: true }), stones.length)
+    const pebble = new THREE.IcosahedronGeometry(1, 1)
+    const position = pebble.getAttribute('position')
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+      const r = 1 + .085 * Math.sin(5*x + 3*y) * Math.cos(6*z - 2*y)
+      position.setXYZ(i, x*r, Math.min(.77, y*r), z*r)
+    }
+    pebble.computeVertexNormals()
+    const instanced = new THREE.InstancedMesh(pebble,
+      new THREE.MeshStandardMaterial({ roughness: 0.89 }), stones.length)
     stones.forEach(({ matrix, color }, i) => {
       instanced.setMatrixAt(i, matrix)
       instanced.setColorAt(i, color)

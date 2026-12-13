@@ -1,4 +1,5 @@
-import { Compass, Focus, Layers3, LoaderCircle, Minus, Plus, RotateCcw } from 'lucide-react'
+import { Compass, Focus, Footprints, Layers3, LoaderCircle, Minus, Plus, RotateCcw } from 'lucide-react'
+import { walkViews } from './walkViews'
 import { useEffect, useRef, useState } from 'react'
 import { osmCopyright, places, type Place } from '../data/campus'
 import type { CampusViewer, Layers, ViewMode } from './campusViewer'
@@ -19,6 +20,12 @@ export function CampusMap({ mode, selected, onSelect }: CampusMapProps) {
   const labels = useRef(new Map<string, HTMLButtonElement>())
   const [layers, setLayers] = useState<Layers>({ labels: true, boundaries: false, context: true })
   const [layerMenu, setLayerMenu] = useState(false)
+  const [walking, setWalking] = useState(false)
+  const walkView = mode === 'orbit' && selected ? walkViews[selected.id] : undefined
+  function home() {
+    setWalking(false)
+    viewer.current?.home()
+  }
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [attempt, setAttempt] = useState(0)
   const stateRef = useRef({ mode, selected, onSelect, layers })
@@ -49,7 +56,10 @@ export function CampusMap({ mode, selected, onSelect }: CampusMapProps) {
         scaleLabel: unit.current,
         onSelect: (id) => stateRef.current.onSelect(id),
         onUnavailable: () => {
-          if (!cancelled) setStatus('unavailable')
+          if (!cancelled) {
+            setWalking(false)
+            setStatus('unavailable')
+          }
         },
       })
       disposeUnattached = undefined
@@ -73,8 +83,11 @@ export function CampusMap({ mode, selected, onSelect }: CampusMapProps) {
     }
   }, [attempt])
 
-  useEffect(() => viewer.current?.setMode(mode), [mode])
-  useEffect(() => viewer.current?.select(selected), [selected])
+  useEffect(() => {
+    setWalking(false)
+    viewer.current?.setMode(mode)
+    viewer.current?.select(selected)
+  }, [mode, selected])
   useEffect(() => viewer.current?.setLayers(layers), [layers])
 
   useEffect(() => {
@@ -103,7 +116,7 @@ export function CampusMap({ mode, selected, onSelect }: CampusMapProps) {
           <p>高中本部 · 西城区新街口外大街 12 号</p>
         </div>
 
-        <button className="compass map-button" type="button" onClick={() => viewer.current?.home()} disabled={status !== 'ready'} aria-label="恢复地图朝向" title="恢复地图朝向">
+        <button className="compass map-button" type="button" onClick={home} disabled={status !== 'ready'} aria-label="恢复地图朝向" title="恢复地图朝向">
           <span className="compass-north">北</span>
           <span className="compass-needle" ref={needle} aria-hidden="true" />
         </button>
@@ -143,12 +156,21 @@ export function CampusMap({ mode, selected, onSelect }: CampusMapProps) {
           ))}
         </div>
 
+        {walkView && status === 'ready' && (
+          <button className="walk-view map-button" type="button" onClick={() => {
+            viewer.current?.select(selected, !walking)
+            setWalking(!walking)
+          }}>
+            {walking ? <RotateCcw size={16} aria-hidden="true" /> : <Footprints size={16} aria-hidden="true" />}
+            {walking ? '返回原视角' : walkView.label}
+          </button>
+        )}
         <div className="map-tools">
           <div className="zoom-buttons">
             <button className="map-button" type="button" title="放大" aria-label="放大" disabled={status !== 'ready'} onClick={() => viewer.current?.zoom(1.3)}><Plus size={19} /></button>
             <button className="map-button" type="button" title="缩小" aria-label="缩小" disabled={status !== 'ready'} onClick={() => viewer.current?.zoom(1 / 1.3)}><Minus size={19} /></button>
           </div>
-          <button className="map-button" type="button" title="查看全校" aria-label="查看全校" disabled={status !== 'ready'} onClick={() => viewer.current?.home()}><Focus size={18} /></button>
+          <button className="map-button" type="button" title="查看全校" aria-label="查看全校" disabled={status !== 'ready'} onClick={home}><Focus size={18} /></button>
           <div className="layers-control" ref={layerControl}>
             <button className="map-button" type="button" title="图层" aria-label="图层" aria-expanded={layerMenu} aria-controls={layerMenu ? 'layers-popover' : undefined} disabled={status !== 'ready'} onClick={() => setLayerMenu(!layerMenu)}><Layers3 size={18} /></button>
             {layerMenu && status === 'ready' && (

@@ -339,6 +339,21 @@ ul { padding: 0; list-style: none; }
 
 .map-button:not(:disabled):hover { background: var(--school-blue-soft); }
 
+.map-button.walk-view {
+  position: absolute;
+  bottom: var(--space-5);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  width: auto;
+  gap: 7px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .compass {
   position: absolute;
   top: var(--space-6);
