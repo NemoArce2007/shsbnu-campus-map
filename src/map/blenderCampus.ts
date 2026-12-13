@@ -47,7 +47,9 @@ function bind(root: THREE.Group): Architecture {
     if (!['base', 'near', 'far'].includes(layer)) throw new Error('Unknown detail layer for ' + campus)
     if (layer === 'near') near.push(node)
     if (layer === 'far') far.push(node)
-    node.castShadow = layer === 'base'
+    // Sills, window reveals and rail caps cast fine shadows while their
+    // detailed geometry is visible. Exclude the distant, flat substitutes.
+    node.castShadow = layer !== 'far'
     node.receiveShadow = true
     node.geometry.computeBoundingBox()
     if (selectable && layer === 'base') pick.push([node, campus])

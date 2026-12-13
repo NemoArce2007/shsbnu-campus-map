@@ -39,7 +39,7 @@ export function gardenLight(sun: THREE.Vector3) {
   function cover(point: THREE.Vector3, scale: number) {
     const { x, y, z } = point
     if (y < 1.25 || x < origin.x || z < origin.y || x > bounds.max.x || z > bounds.max.y) return
-    accumulate(x - slope.x*y, z - slope.y*y, scale * 1.46 + y*.13, 0, .255)
+    accumulate(x - slope.x*y, z - slope.y*y, scale * 1.12 + y*.09, 0, .214)
     accumulate(x, z, scale * 1.65 + y*.44, 1, .078)
   }
 
@@ -89,10 +89,12 @@ export function shadeGround(mat: THREE.Material, light: CanopyMap, bounce = 1) {
       // Back-project along the sunlight so the penumbra follows raised banks.
       float canopy = texture2D(crownMap, grove - sunSlope * groundPoint.y / groveBounds.zw).r;
       float overhead = texture2D(crownMap, grove).g;
-      float shelter = max(canopy, .68 * overhead);
-      reflectedLight.directDiffuse *= 1. - .91 * shelter;
+      // Let real gaps in the shadow map reach the path and the water.
+      // The large overhead lobe modulates skylight more than direct light.
+      float shelter = max(canopy, .71 * overhead);
+      reflectedLight.directDiffuse *= 1. - .84 * shelter;
       reflectedLight.directSpecular *= 1. - .83 * shelter;
-      reflectedLight.indirectDiffuse *= 1. - vec3(.35,.28,.21)*overhead;
+      reflectedLight.indirectDiffuse *= 1. - vec3(.41,.33,.22)*overhead;
       // Pale paving and reflected light next to the water soften the shade.
       reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.067,.094,.119) * shelter * groundBounce;
       #include <aomap_fragment>

@@ -50,7 +50,7 @@ export function facadeReflection(scene: THREE.Scene) {
   for (const mat of surfaces) {
     const reflection = mat.name === 'BoxueGlazing'
       ? 'sheen*.51 + vec3(.006,.009,.014) + diffuseColor.rgb*.14'
-      : mat.name === 'Glazing' ? 'sheen*.69 + vec3(.014,.021,.032)' : 'sheen*.24'
+      : mat.name === 'Glazing' ? 'sheen*.50 + vec3(.004,.007,.011)' : 'sheen*.24'
     mat.customProgramCacheKey = () => 'facade-' + mat.name
     mat.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, {
@@ -79,7 +79,9 @@ export function facadeReflection(scene: THREE.Scene) {
             sheen = mix(sheen, reflection, .68*sampleColor.a);
           }
         }
-        outgoingLight += ${reflection};
+        // The recessed panes on shaded elevations reflect less bright sky.
+        float openSky = smoothstep(-.28,.66,dot(worldNormal,normalize(vec3(123.,190.,155.))));
+        outgoingLight += (${reflection}) * (.59+.41*openSky);
         #include <opaque_fragment>
       `)
     }

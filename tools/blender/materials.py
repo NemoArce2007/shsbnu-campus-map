@@ -97,8 +97,8 @@ def classroom_glass():
 
 def palettes(plan):
     PAINT.update(plan['paint'])
-    PAINT.update(studyBrick='#d48f7f', diningBrick='#b06f62', salmonBrick='#bd8375',
-                 scienceBrick='#d09582', staffBrick='#ca8b6a', lime='#b0b766',
+    PAINT.update(studyBrick='#dc9887', diningBrick='#b06f62', salmonBrick='#bd8375',
+                 scienceBrick='#da9986', staffBrick='#ca8b6a', lime='#b0b766',
                  grayRoof='#7e8489', greenMembrane='#5b8278', foliageRoof='#586d46', metalDeck='#92a5bb',
                  glassBlue='#97abbc', glassReflect='#aebdca', glassDark='#778894')
     rng = np.random.default_rng(1953)
@@ -117,8 +117,8 @@ def palettes(plan):
     edge = np.minimum(np.abs((col+.5)%1-.5)*.245, np.abs((course+.5)%1-.5)*.079)
     edge += pores*.016
     brick = np.clip((edge-.0028)/.0043, 0, 1)
-    clay = rng.uniform(.72, 1.07, (20,10))[row,slot] + pores + .074*fire + weather
-    heat = rng.uniform(-.11,.11,(20,10))[row,slot] + fire*.042
+    clay = rng.uniform(.82, 1.04, (20,10))[row,slot] + pores*.74 + .052*fire + weather*.75
+    heat = rng.uniform(-.075,.075,(20,10))[row,slot] + fire*.042
     fired = clay[:,:,None] * (1 + heat[:,:,None]*[-.19,.45,1.])
     joint = (.71 + pores + .14*fire)[:,:,None] * [.92,1.3,1.37]
     color = joint + (fired-joint)*brick[:,:,None]

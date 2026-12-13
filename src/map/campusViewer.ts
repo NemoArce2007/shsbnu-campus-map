@@ -120,7 +120,7 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
 
   const { scene, pickables, context, boundaries, selectionOutlines, plazaFlag, lake, canopyMask, updateDetail, frameSun, rise } = createCampusScene(architecture)
   const reflections = architecture ? facadeReflection(scene) : undefined
-  const haze = new THREE.Fog('#dceafe', 26, 269)
+  const haze = new THREE.Fog('#dae9f6', 8, 150)
   const viewProjection = new THREE.Matrix4()
   const visibleArea = new THREE.Frustum()
   // Both views use the same pan, orbit and zoom controls for framing.
@@ -409,7 +409,12 @@ export function mountCampusViewer({ architecture, viewport, labels, needle, scal
     if (viewport.dataset.detail !== detail) viewport.dataset.detail = detail
     if (updateDetail(density)) renderer.shadowMap.needsUpdate = true
     const nearEye = view === 'orbit' && perspectiveCamera.position.distanceToSquared(controls.target) < 65 ** 2
-    scene.fog = nearEye ? haze : null
+    // Fade across actual depth, keeping the model's artificial camera pullback
+    // out of the optical path. Orthographic plans stay clear at all zoom levels.
+    const sight = perspectiveCamera.position.distanceTo(controls.target)
+    haze.near = 8 + Math.max(0, sight - 25)
+    haze.far = haze.near + THREE.MathUtils.lerp(148, 685, THREE.MathUtils.smoothstep(sight, 14, 98))
+    scene.fog = view === 'orbit' ? haze : null
     if (frameSun(controls.target, nearEye && !flight ? Math.max(camera.top, camera.right) / camera.zoom : Infinity)) {
       renderer.shadowMap.needsUpdate = true
     }

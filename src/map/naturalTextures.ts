@@ -88,7 +88,19 @@ export function weatherSurface(material: THREE.MeshStandardMaterial, mask: THREE
       float roughnessFactor = min(1., roughness * (patina.g + .109));
       float wash = patina.r - .5;
       float runoff = patina.b - .5;
-      diffuseColor.rgb *= 1. + wash * vec3(.47,.39,.31) + runoff * ${roof ? '.076' : '.22'};
+      diffuseColor.rgb *= 1. + wash * vec3(.36,.31,.25) + runoff * ${roof ? '.076' : '.22'};
+    `).replace('#include <aomap_fragment>', `
+      // Direct sunlight, cool skylight on upward planes, and a little warm
+      // light reflected from the courtyard. Occlusion is baked in Blender.
+      vec3 facadeNormal = transformDirectionByInverseViewMatrix(normal, viewMatrix);
+      vec3 wp = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
+      float elevation = smoothstep(.5, 18., wp.y);
+      float sky = mix(elevation, 1., max(0., facadeNormal.y));
+      float lowWall = (1.-abs(facadeNormal.y)) * (1.-elevation);
+      reflectedLight.indirectDiffuse *= mix(vec3(.48,.56,.68),vec3(.93,1.04,1.14),sky);
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.042,.03,.021)*lowWall;
+      reflectedLight.directDiffuse *= vec3(1.135,1.095,1.094);
+      #include <aomap_fragment>
     `)
   }
 }

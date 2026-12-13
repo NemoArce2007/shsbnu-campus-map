@@ -164,17 +164,19 @@ def bridge():
                 main.face(lo[:4][::-1],color)
             if j==35:
                 main.face(hi[:4],color)
-    stone = '#e2ded1'
+    stone = '#bbbfc1'
     sweep(-.104,.162,0,2.045,'#b3a997')
-    sweep(.161,.176,0,1.513,'#963446')
+    sweep(.161,.176,0,1.513,'#cb7080')
     for t in [.038, .962]:
         main.box(p(t,0,-.146),.49,2.033,.34,'#b3a997',axis)
     for sign in [1,-1]:
         d=sign*.887
         sweep(.08,.254,d,.299,stone)
-        sweep(.255,.305,d,.25,'#c4bcad')
+        sweep(.255,.305,d,.25,'#999c9f')
         sweep(.69,.77,d,.176,stone)
-        sweep(.77,.81,d,.223,'#f2eee3')
+        sweep(.77,.81,d,.223,'#d5d4cc')
+        # Recessed stone panels between the principal piers.
+        sweep(.31,.69,d,.092,'#abb1b5')
         for i in range(17):
             t=i/16
             if i%4==0:

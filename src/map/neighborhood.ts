@@ -74,7 +74,12 @@ export function neighborhood(group: THREE.Group, sprays: Foliage) {
       for (let i = 0; i < count; i++) {
         const t = (i + random()*.45)/count
         const p: Point = [a[0] + (b[0]-a[0])*t + random()*3, a[1] + (b[1]-a[1])*t]
-        trees.tree(p, 2.76 + random()*1.33, 5.16 + random()*3.86, [4,5,9,4,6,9,4,7,9][i % 9], true)
+        // The mature row outside the east fence rises above the hall
+        // in the garden view. Its height is estimated from the tour.
+        const east = a[0] === 990
+        const radius = (east ? 3.85 : 2.76) + random()*1.33
+        const height = east ? 10.2 + random()*6.7 : 5.16 + random()*3.86
+        trees.tree(p, radius, height, [4,5,9,4,6,9,4,7,9][i % 9], true)
       }
     }
     trees.finish(group)

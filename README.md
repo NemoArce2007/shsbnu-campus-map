@@ -30,7 +30,9 @@ npm run dev
 
 中心花园的草坡和石阶由同一张高程网格生成。修改 `src/map/gardenTerrain.ts` 后，运行 `npm run model:check` 检查步道坡度、铺装路、池岸、练习区和景观底座，再从「走上石阶」和「走到桥头」查看踏石和树影。树木的分枝、叶簇和远近细节由 `src/map/canopy.ts` 控制。`bark.ts` 负责树干和树皮，`planting.ts` 与 `sward.ts` 负责贴着地形生长的草丛。`gardenLight.ts` 在场景创建时按枝叶位置计算阳光和天空光的遮挡，实时阴影补充树枝和叶隙的细节。
 
-砖墙和窗玻璃的基础贴图由 `tools/blender/materials.py` 生成。博学楼教室的左右窗格分别模拟透光、卷帘和布帘。窗帘开合按窗洞位置固定，仅作示意。修改砖缝、窗洞或百叶后，需要重新生成 GLB。`src/map/naturalTextures.ts` 叠加草色和墙面风化纹理，`facadeReflection.ts` 在镜头停稳时为附近一面外墙计算倒影。可从花园看博学楼南立面，检查遮阳条是否挡窗，再转到翠湖桥头看林下草叶。
+核对翠湖一带时，从「中心花园」看博学楼转角的高树，再到「翠湖桥」检查垂柳、灌木与桥面投影。`campusScene.ts` 定义树位和树形，`willow.ts` 生成临水垂枝。网页里两处水面共用一次镜像渲染，`gardenWater.ts` 根据观察角度和波纹调整倒影。
+
+砖墙和窗玻璃的基础贴图由 `tools/blender/materials.py` 生成。博学楼教室的左右窗格分别模拟透光、卷帘和布帘。窗帘开合按窗洞位置固定，仅作示意。修改砖缝、窗洞或百叶后，需要重新生成 GLB。`tools/blender/geometry.py` 根据建筑间的遮挡估算墙面能接收到的天空光。`src/map/naturalTextures.ts` 在网页中叠加天空光和地面反光，并控制草色与墙面风化纹理。`facadeReflection.ts` 在镜头停稳时为附近一面外墙计算倒影。可从花园看博学楼南立面，检查遮阳条是否挡窗，再转到翠湖桥头看林下草叶。
 
 ### 怎样核对实景
 
@@ -48,7 +50,7 @@ npm run dev
 
 立面构件由 [frontages.py](tools/blender/frontages.py) 生成。艺术宫浮雕和亭柱描金用照片中的可见轮廓重建，数据保存在 `arts-relief.json` 和 `inscriptions.json`。透视和遮挡会影响轮廓，柱联只复原可辨的笔画。照片拍摄时间不同，绿化、门扇开合和光线按场景表现调整。
 
-中心花园以「学子履印」实景和校友平面图为依据。沿溪缓坡带动石阶和树木一起起伏，水面、铺装和石刻基座保持水平。[PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 的模拟航拍用于对照群树疏密、林下光影与地面构图。树种、树高、坡度及部分屋顶设备均为估算。
+中心花园以「学子履印」实景和校友平面图为依据。沿溪缓坡带动石阶和树木一起起伏，水面、铺装和石刻基座保持水平。[PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 的模拟航拍用于对照群树疏密、林下光影、桥头构图和立面采光。树种、树高、坡度及部分屋顶设备均为估算。
 
 ## 浏览地图
 

@@ -7,7 +7,7 @@ import { gardenRocks } from './gardenRocks'
 import { landscapeMaterials } from './surfaces'
 import { foliage } from './canopy'
 import { neighborhood } from './neighborhood'
-import { gardenGrass, planting } from './planting'
+import { bridgeHedge, gardenGrass, planting } from './planting'
 import { weepingWillow } from './willow'
 import { petrifiedWood } from './petrifiedWood'
 import { addPavilion } from './pavilion'
@@ -35,8 +35,8 @@ const colors = {
   track: '#b55a50', trackEdge: '#b55044', trackLine: '#d9b99e', fieldLine: '#f6f3da',
   turf1: '#758f4d', turf2: '#829952',
   court: '#24559c', courtKey: '#69aabd', badminton: '#629885',
-  park: '#7e8a57', parkDark: '#77854d', gardenPaving: '#b5b9b4', golfFringe: '#607649', golfTurf: '#729452',
-  shore: '#807c6d', runner: '#963446',
+  park: '#7e8a57', parkDark: '#77854d', gardenPaving: '#b2b9b6', golfFringe: '#607649', golfTurf: '#729452',
+  shore: '#807c6d', runner: '#ac505f',
   bridgeStone: '#dbcebb', bridgeDeck: '#c3b09e',
   footstep: '#8b8c84',
 }
@@ -400,13 +400,15 @@ export function createCampusScene(architecture?: Architecture) {
   addWater(westGardenWater, 'garden', [westGardenWaterIsland])
 
   const bank = rocks.mesh()
-  const willow: Point = [740, 305]
+  const willow: Point = [739.45, 302.75]
   const grass = gardenGrass(terrain.rise, willow)
-  map.add(bank, grass)
+  const hedge = bridgeHedge(terrain.rise)
+  map.add(bank, grass, hedge)
   function updateDetail(pixelsPerMetre: number) {
     updateArchitecture(pixelsPerMetre)
     bank.visible = pixelsPerMetre >= 7
     grass.visible = pixelsPerMetre >= 22
+    hedge.visible = pixelsPerMetre >= 7
     return sprays.detail(pixelsPerMetre)
   }
 
@@ -561,10 +563,10 @@ export function createCampusScene(architecture?: Architecture) {
   // aerials. Positions are approximate. Trunks must still pass the site checks.
   const grove: [number, number, number, number, number][] = [
     // 北缘，给伯仲硅木、校训石和入亭一面留出空地。
-    [611,282,3.67,7.75,4], [632,283,2.86,5.17,5], [649,280,2.12,4.5,9],
-    [698,284,3.32,9.3,4], [712,307,3.42,8.18,9],
+    [611,282,4.34,9.34,4], [632,283,3.26,6.27,5], [649,280,2.12,4.5,9],
+    [705,287,2.96,11.54,4],
     // 西岸，林下露出蜿蜒的学子履印和水道。
-    [580,310,3.99,8.27,4], [597,321,3.18,6.11,5], [583,341,4.03,8.76,9],
+    [580,310,3.99,8.27,4], [597,321,3.84,6.76,5], [583,341,4.55,9.13,9],
     [596,356,2.02,5.26,7], [585,374,4.24,7.62,4], [604,381,2.51,5.36,6],
     [639,378,2.75,4.76,9], [638,325,1.63,3.82,5],
     // 南侧林带随长亭后方的草坡展开。
@@ -573,19 +575,28 @@ export function createCampusScene(architecture?: Architecture) {
     [613,462,2.04,4.78,5], [592,504,3.08,5.78,6], [613,503,2.41,4.9,4],
     [649,495,3.49,6.51,4], [669,476,3.23,5.79,9], [686,497,4.22,6.92,4],
     [693,469,3.76,5.82,6], [711,486,3.44,7.1,9], [714,451,2.56,4.67,7],
-    [682,456,1.78,4.37,4], [703,406,3.03,6.2,5], [714,388,2.65,5.2,4],
+    [682,456,1.78,4.37,4], [703,406,2.14,4.92,5],
     // 留出湖心、桥头与练习场的开口。
-    [790,280,3.42,9.53,4], [798,301,3.34,6.58,5], [799,328,1.84,5.77,7],
-    [785,364,3.17,5.56,5], [758,363,3.25,8.41,4],
-    [745,355,2.62,4.86,6], [782,293,1.49,3.12,8],
+    [782,293,2.69,7.21,9], [804,308,1.74,4.91,7], [799,328,2.47,5.68,6],
+    [789,364,1.63,3.72,4], [769,363,2.95,7.83,4],
+    [700,380,2.52,7.78,6],
     // 石阶内弯保留小树，较高的树冠落在两处草坡上。
-    [685,302,1.68,4.5,7], [643,321,1.86,3.76,5], [677,377,2.04,4.89,4],
-    [665,412,3.86,7.67,9], [637,418,3.42,6.38,5],
+    [689,303,1.55,4.03,7], [643,321,1.86,3.76,5], [677,377,2.04,4.89,4],
+    [665,412,3.15,6.95,9], [637,418,3.42,6.38,5],
     [587,389,2.27,4.57,4], [602,426,1.67,4.58,7],
   ]
   for (const [x,z,r,h,tint] of grove) {
     if (plantingSpace([x,z])) plants.gardenTree([x,z], r, h, tint)
   }
+  // Tall amber tree seen against the inside corner of 博学楼 in the orbit.
+  const lakeside: Point = [790, 280]
+  const northBank: Point = [710.73, 307.56]
+  const southBank: Point = [719, 370]
+  const pondEdge: Point = [745, 355]
+  if (plantingSpace(lakeside)) plants.gardenTree(lakeside, 2.61, 13.12, 4, 'upright')
+  if (plantingSpace(northBank)) plants.gardenTree(northBank, 3.16, 8.89, 9, 'overhang')
+  if (plantingSpace(southBank)) plants.gardenTree(southBank, 2.82, 7.45, 6, 'spreading')
+  if (plantingSpace(pondEdge)) plants.gardenTree(pondEdge, 2.37, 7.14, 6, 'waterside')
   map.add(weepingWillow(willow, terrain.rise(willow), sprays.bark, light.cover))
   landscape.shade.spot(willow, 2.04)
   landscape.shade.spot(willow, .79)
@@ -610,18 +621,19 @@ export function createCampusScene(architecture?: Architecture) {
   for (const [x, z, radius, height] of [
     [745, 290, 1.8, 2.6], [767, 286, 1.65, 2.33], [777, 286, 1.7, 2.34],
     [754, 291, 1.2, 1.9], [760, 291, 1.6, 2.4], [794, 293, 1.8, 2.2],
-    [713, 310, 1.8, .84], [703, 301, 1.6, .76], [641, 287, 1.8, .91],
-    [810, 330, 1.15, 3.1], [804, 349, 1.1, 2.9], [791, 356, 1.3, 3.1],
+    [703, 301, 1.6, .76], [641, 287, 1.8, .91],
+    [810, 330, 1.14, .84], [800, 343, 2.06, 1.49], [797, 350, 1.58, 1.38], [804, 349, 1.1, .76], [791, 356, 1.3, .73],
   ]) {
     const p: Point = [x, z]
     if (plantingSpace(p)) plants.bush(p, height * .87, radius, height, 2)
   }
   // Leave the bridge approach clear between the willow and the western bank.
   for (const [x, z, width, h] of [
-    [713,315,1.24,.57], [716,312,1.29,.59], [715,307,1.11,.52], [714,303,.89,.39],
+    [713,315,1.27,.53], [716,312,1.18,.61], [714,309,1.19,.53],
     [703,315,1.25,.39], [699,309,1.43,.51], [690,310,1.22,.49], [685,307,1.3,.41],
     [698,301,1.33,.67], [691,300,1.6,.54], [735,313,.72,.25], [741,310,.76,.32],
-    [753,352,1.03,.34], [764,352,1.25,.42], [758,351,.98,.37], [744,352,1.14,.47],
+    [753,352,1.03,.39], [764,352,1.25,.42], [758,351,.98,.39], [744,352,1.14,.47],
+    [774,350,1.26,.34], [779,347,1.07,.35], [782,343,1.38,.33], [769,353,1.28,.39],
     [609,317,1.03,.32], [634,322,.93,.44], [656,289,1.43,.76], [658,294,1.27,.57],
     [648,290,1.54,.52], [664,298,1.18,.51], [691,384,.89,.46], [710,395,1.2,.38],
   ]) {
@@ -691,7 +703,8 @@ export function createCampusScene(architecture?: Architecture) {
     if (mesh instanceof THREE.Mesh) receivers.push(mesh.material)
   })
   for (const mat of new Set(receivers)) shadeGround(mat, canopy)
-  shadeGround(finish('gardenPaving'), canopy, 2.27)
+  shadeGround(finish('gardenPaving'), canopy, 1.91)
+  shadeGround(hedge.material, canopy)
 
   // The bridge shares paint with other Blender objects. Isolate it so the
   // reflected skylight by the lake doesn't tint doors and signs elsewhere.
@@ -704,7 +717,7 @@ export function createCampusScene(architecture?: Architecture) {
     let local = bridgeFinishes.get(source)
     if (!local) {
       local = source.clone()
-      shadeGround(local, canopy, 2.6)
+      shadeGround(local, canopy, 2.12)
       bridgeFinishes.set(source, local)
     }
     mesh.material = local

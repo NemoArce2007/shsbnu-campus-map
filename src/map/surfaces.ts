@@ -110,19 +110,20 @@ export function landscapeMaterials() {
   const stone = paving(false)
   // Narrow, staggered stone courses leading to the bridge.
   const gardenTiles = canvasTexture((ctx, size) => {
-    ctx.fillStyle = '#7a8288'
+    ctx.fillStyle = '#72787c'
     ctx.fillRect(0, 0, size, size)
     const w = size / 6, h = size / 12
     for (let j = 0; j < 12; j++) {
       for (let i = -1; i < 6; i++) {
-        const tone = 214 + Math.round(34 * random())
+        const tone = 221 + Math.round(26 * random())
         ctx.fillStyle = `rgb(${tone-4},${tone-2},${tone})`
         ctx.fillRect((i + (j % 2) * .5) * w + .8, j*h + .8, w - 1, h - 1)
       }
     }
     grain(ctx, size, .9)
-  }, [2.32, 2.32], 512)
-  gardenTiles.rotation = -.147
+  }, [1.69, 1.77], 512)
+  // In (x, -z) UV space this runs across the north bridge approach.
+  gardenTiles.rotation = Math.atan2(4, 27)
   // Vary the rubber at a much larger scale than the flecks in the surface.
   const rubber = canvasTexture((ctx, size) => {
     ctx.fillStyle = '#f5eeeb'

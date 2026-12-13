@@ -16,7 +16,7 @@ export function barkMaterial() {
         const u = x + 10*bend(x,y) + 3*warp(x,y)
         const r = ridges(u,y), m = flakes(u,y)
         const cracks = Math.max(0, -r - .23 + .25*m)
-        const value = 206 + 25*r + 20*m + 18*grain(u,y) - 91*cracks + 26*(random()-.5)
+        const value = 213 + 19*r + 12*m + 15*grain(u,y) - 59*cracks + 21*(random()-.5)
         const i = 4*(y*size+x)
         pixels.data[i] = value
         pixels.data[i+1] = value + 2
@@ -26,11 +26,21 @@ export function barkMaterial() {
     }
     ctx.putImageData(pixels,0,0)
   }, [1,1], 384)
-  return new THREE.MeshStandardMaterial({map: bark, bumpMap: bark, bumpScale: .012, roughness: .94, vertexColors: true})
+  const material = new THREE.MeshStandardMaterial({
+    map: bark, bumpMap: bark, bumpScale: .009, roughness: .94, vertexColors: true,
+  })
+  // Limewash fills the shallow grooves in the trunk without hiding its flare.
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+      float lime = smoothstep(.10, .23, vColor.g);
+      diffuseColor *= mix(texture2D(map, vMapUv), vec4(.64,.66,.68,1.), .84 * lime);
+    `)
+  }
+  return material
 }
 
 const up = new THREE.Vector3(0,1,0)
-const shell = new THREE.Color('#6b6054'), paint = new THREE.Color('#c8c8bd')
+const shell = new THREE.Color('#535355'), paint = new THREE.Color('#a1b7bf')
 
 // Consecutive sections overlap at the forks so that oblique close-ups never
 // see an open end. Only mature trunks need a flared base and uneven paint line.
@@ -52,14 +62,14 @@ export function branchMesh(material: THREE.MeshStandardMaterial) {
       for (let i = 0; i <= facets; i++) {
         const angle = 2*Math.PI*i/facets
         const n = new THREE.Vector3(Math.cos(angle),0,Math.sin(angle)).applyQuaternion(rot)
-        const ridge = .077*Math.sin(7*angle + seed + t) + .045*Math.cos(angle*5 + t*2)
+        const ridge = (.043*Math.sin(7*angle + seed + t) + .026*Math.cos(angle*5 + t*2))
         const flare = whitewash ? Math.max(.34-t,0)*(.71+.65*Math.sin(angle*5)) : 0
-        const r = radius * (1+ridge+flare + (whitewash ? .08*t*t : 0))
+        const r = radius * (1+ridge+flare + (whitewash ? .114*t*t : 0))
         const p = a.clone().addScaledVector(axis, reach).addScaledVector(n,r)
-        if (whitewash && t >= .9) p.y += .011*Math.sin(angle*5+seed) - .01
+        if (whitewash && t >= .9) p.y += .006*Math.sin(angle*5+seed) - .003
         xyz.push(...p.toArray())
         normal.push(...n.toArray())
-        tone.copy(whitewash ? paint : shell).multiplyScalar((1 + .94*ridge)*(whitewash ? .37 + .60*t : .91))
+        tone.copy(whitewash ? paint : shell).multiplyScalar((1 + .94*ridge)*(whitewash ? .47 + .39*t : .91))
         color.push(...tone.toArray())
         uv.push(i/facets + .1*seed, p.y*.73 + t*.09)
         if (row && i) {
