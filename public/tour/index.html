@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#091523" />
+    <meta name="description" content="拖动环绕北京师大二附中，查看校园地标、正北俯视图和 52 秒模拟航拍。" />
+    <link rel="icon" href="campus.svg" />
+    <title>北京师大二附中 · 航拍漫游</title>
+    <link rel="stylesheet" href="./tour.css" />
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none" aria-hidden="true">
+      <symbol id="location" viewBox="0 0 24 24">
+        <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+        <circle cx="12" cy="10" r="2.7" />
+      </symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5" /></symbol>
+      <symbol id="shrink" viewBox="0 0 24 24"><path d="M8 3v5H3m13-5v5h5m0 8h-5v5M3 16h5v5" /></symbol>
+      <symbol id="info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.3" />
+        <path d="M12 11v5m0-9v.4" />
+      </symbol>
+      <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></symbol>
+      <symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1.4 7M4 4v6h6" /></symbol>
+      <symbol id="prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></symbol>
+      <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
+      <symbol id="auto" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" /></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18" /></symbol>
+    </svg>
+    <main id="stage" aria-label="校园航拍预渲染画面">
+      <img id="backdrop" alt="" />
+      <div id="plate">
+        <img id="hero" class="photo" alt="北京师大二附中模拟航拍全景" src="start.webp" fetchpriority="high" />
+      </div>
+      <div id="shade"></div>
+      <div id="pins"></div>
+    </main>
+    <div class="ui">
+      <header class="brand">
+        <h1>北京师大二附中</h1>
+        <div class="sub">高中本部<b> / </b><span id="kind">模拟航拍</span></div>
+      </header>
+      <div class="tools glass">
+        <button id="watch" aria-label="播放 52 秒模拟航拍" title="观看环飞影片 (V)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="5" width="14" height="14" rx="3" />
+            <path d="m16 10 6-4v12l-6-4z" /></svg
+          ><span>环飞</span><small>52 秒</small>
+        </button>
+        <button id="overhead" aria-label="切换垂直俯视" title="切换垂直俯视 (T)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5" />
+            <path d="m12 6-4 11 4-2 4 2z" /></svg
+          ><span class="txt">俯视</span>
+        </button>
+        <button id="landmarks" aria-label="显示地标" title="显示地标 (L)" aria-pressed="false">
+          <svg><use href="#location" /></svg><span class="txt">地标</span>
+        </button>
+        <i class="rule"></i>
+        <button id="fullscreen" class="icon" aria-label="切换全屏" title="切换全屏 (F)">
+          <svg><use href="#expand" /></svg>
+        </button>
+        <button id="about" class="icon" aria-label="说明与署名" title="说明与署名">
+          <svg><use href="#info" /></svg>
+        </button>
+      </div>
+      <div class="zoom glass">
+        <button class="icon" id="bigger" aria-label="放大" title="放大 (+)">
+          <svg><use href="#plus" /></svg>
+        </button>
+        <output id="mag" aria-label="放大倍数">1.0×</output>
+        <button class="icon" id="smaller" aria-label="缩小" title="缩小 (-)">
+          <svg><use href="#minus" /></svg>
+        </button>
+        <i class="rule"></i>
+        <button class="icon" id="home" aria-label="回到全景起点" title="回到全景起点 (0)">
+          <svg><use href="#reset" /></svg>
+        </button>
+      </div>
+      <div class="turn glass" id="turn">
+        <button id="previous" class="icon" aria-label="上一个角度" title="上一个角度 (←)">
+          <svg><use href="#prev" /></svg>
+        </button>
+        <button id="play" class="icon" aria-label="自动环绕" title="自动环绕 (空格)" aria-pressed="false">
+          <svg><use href="#auto" /></svg>
+        </button>
+        <button id="following" class="icon" aria-label="下一个角度" title="下一个角度 (→)">
+          <svg><use href="#next" /></svg>
+        </button>
+        <i class="rule"></i><output id="angle" aria-label="相对旋转角度">000°</output>
+      </div>
+      <div id="mode" class="glass" role="group" aria-label="切换特写机位" hidden>
+        <button id="high">空中</button><button id="low">地面</button>
+      </div>
+      <div id="tip"></div>
+      <nav id="tiles" aria-label="特写镜头"></nav>
+      <nav id="views" class="views glass" aria-label="切换镜头"></nav>
+      <div class="credit">
+        原模型 © 2026 徐赫铖 (MIT)<br /><a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noopener noreferrer"
+          >© OpenStreetMap 贡献者 (ODbL)</a
+        >
+      </div>
+      <div id="note" class="glass" role="status" hidden></div>
+    </div>
+    <dialog class="glass" id="movie" aria-labelledby="filmTitle">
+      <header>
+        <h2 id="filmTitle">二附中 · 秋日环飞</h2>
+        <small>模拟航拍　52 秒</small
+        ><button class="icon" id="dismiss" aria-label="关闭影片">
+          <svg><use href="#close" /></svg>
+        </button>
+      </header>
+      <video
+        id="movieClip"
+        controls
+        playsinline
+        muted
+        preload="none"
+        aria-label="从东南侧环绕北京师大二附中一周的无声模拟航拍"
+      ></video>
+      <p id="mediaError" hidden>
+        影片加载失败。<button id="retryVideo">重试</button>　<a href="orbit.mp4">打开 MP4 文件</a>
+      </p>
+    </dialog>
+    <dialog id="aboutBox" class="glass" aria-labelledby="heading">
+      <form method="dialog">
+        <button aria-label="关闭" class="icon">
+          <svg><use href="#close" /></svg>
+        </button>
+      </form>
+      <h2 id="heading">校园漫游</h2>
+      <p><a href="../">打开三维校园地图</a></p>
+      <p>
+        本页用 <span id="count"></span> 张 Blender 渲染图呈现校园全景。点击「环飞」可观看 52
+        秒模拟航拍。另有正北朝上的俯视图和四处特写，其中操场与中心花园可以切换到地面机位。远处楼群、植被和部分高度为估算。
+      </p>
+      <p>
+        左右拖动或按 ← → 环绕，空格播放或暂停。滚轮、双指或双击缩放，放大后拖动画面平移。按 0 回到全景起点，按
+        L 切换地标。按 T 切换俯视和环绕，俯视图上方为北。带取景框的地标可打开特写，其他地标可放大查看。
+      </p>
+      <p>
+        <a href="https://github.com/NemoArce2007/shsbnu-campus-map" target="_blank" rel="noopener noreferrer"
+          >原模型 © 2026 徐赫铖 (MIT)</a
+        ><br /><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"
+          >© OpenStreetMap 贡献者 (ODbL)</a
+        >
+      </p>
+      <p>
+        街区位置参考
+        <a
+          target="_blank"
+          rel="noopener noreferrer"
+          href="https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"
+          >Esri World Imagery / Vantor</a
+        >。校内参考
+        <a
+          target="_blank"
+          rel="noopener noreferrer"
+          href="https://www.shsbnu.net/html/1/news/202006/n3073.html"
+          >校园十景</a
+        >、<a
+          target="_blank"
+          rel="noopener noreferrer"
+          href="https://www.shsbnu.net/html/1/news/202110/n1612.html"
+          >运动会照片</a
+        >和<a
+          target="_blank"
+          rel="noopener noreferrer"
+          href="https://gh.bnu.edu.cn/xw/4cb493f187d74409bc2a26686545271c.html"
+          >校门实景</a
+        >。
+      </p>
+      <p>
+        地面机位参考 720 云的<a
+          target="_blank"
+          rel="noopener noreferrer"
+          href="https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100817"
+          >操场</a
+        >与<a
+          target="_blank"
+          rel="noopener noreferrer"
+          href="https://www.720yun.com/t/ffvkshrlg1q?scene_id=50100852"
+          >中心花园</a
+        >全景。环绕图和影片来自不同修订版本，光照、植被及细节略有差异。
+      </p>
+      <details>
+        <summary>MIT 许可全文</summary>
+        <pre>
+MIT License
+
+Copyright (c) 2026 徐赫铖
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</pre
+        >
+      </details>
+    </dialog>
+    <script type="module" src="./tour.js"></script>
+  </body>
+</html>
