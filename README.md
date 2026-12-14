@@ -145,4 +145,4 @@ npm run dev
 
 感谢 **jin-yk** 提供 Metashape 室外实测图，帮助校正科创楼、科学楼及相邻步道的位置。他还建议三维地图采用透视投影，首页据此改用轻透视。[Issue #2](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) · [Issue #7](https://github.com/NemoArce2007/shsbnu-campus-map/issues/7)
 
-感谢 [**zyan0**](https://github.com/zyan0) 在 [PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 中制作并贡献「航拍漫游」页面、60 个环绕视角、地标特写和 52 秒环飞视频。他的模拟航拍也为实时地图的树冠层次、林下光影、草坡、翠湖桥头、操场铺面、建筑立面材质和屋顶设备提供了视觉参考。具体高度、树位和设备尺寸仍为估算。
+感谢 **11 届 闫铮学长**[**zyan0**](https://github.com/zyan0) 在 [PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 中制作并贡献「航拍漫游」页面、60 个环绕视角、地标特写和 52 秒环飞视频。他的模拟航拍也为实时地图的树冠层次、林下光影、草坡、翠湖桥头、操场铺面、建筑立面材质和屋顶设备提供了视觉参考。
