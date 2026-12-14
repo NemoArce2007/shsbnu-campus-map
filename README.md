@@ -28,7 +28,15 @@ npm run dev
 
 工程里的 `Site · Three.js` 用于对位和离线渲染，包含道路、场地、植被、水系和运动设施。网页仍由 Three.js 绘制这些部分，实时更新水波、倒影和国旗。调整这部分位置时，修改 `src/data` 或 `src/map` 中的相应数据后重新生成工程。楼高、窗洞进深、屋面构造和部分装饰按现有资料估算。
 
-中心花园的草坡和石阶由同一张高程网格生成。修改 `src/map/gardenTerrain.ts` 后，运行 `npm run model:check` 检查步道坡度、铺装路、池岸、练习区和景观底座，再从「走上石阶」和「走到桥头」查看踏石和树影。树木的分枝、叶簇和远近细节由 `src/map/canopy.ts` 控制。
+中心花园的草坡和石阶由同一张高程网格生成。修改 `src/map/gardenTerrain.ts` 后，运行 `npm run model:check` 检查步道坡度、铺装路、池岸、练习区和景观底座，再从「走上石阶」和「走到桥头」查看踏石和树影。树木的分枝、叶簇和远近细节由 `src/map/canopy.ts` 控制。`bark.ts` 负责树干和树皮，`planting.ts` 与 `sward.ts` 负责贴着地形生长的草丛。
+
+翠湖桥头的阔叶灌木由 `bridgeHedge.ts` 生成，近看能看到成对生长的叶片和叶脉，拉远后会减少细枝数量。`gardenLight.ts` 按叶簇位置分别估算直射阳光和天空光的遮挡。桥面和林下步道的受光参数在 `campusScene.ts` 中单独设置。科学楼朝花园一面的漫射光和玻璃反光共用 `gardenLight.ts` 中的庭院采光估算，随墙面朝向和位置变化。
+
+中心花园的树位、路灯和主要岸石记录在 `src/map/gardenLayout.ts`。核对时先看漫游的正北俯视图，以博学楼、体育馆、翠湖桥和围网拐角为参照，再用环绕视角、花园特写和桥头视角检查纵深。树冠会偏离树干，林下遮挡处按树群估算。长亭和石阶沿用校友确认的布局，高尔夫练习区内保留净空。
+
+核对翠湖一带时，从「中心花园」看博学楼转角的高树，再到「翠湖桥」检查垂柳、灌木与桥面投影。`canopy.ts` 生成树干和树冠，`willow.ts` 生成临水垂枝。网页里两处水面共用一次镜像渲染，`gardenWater.ts` 根据观察角度和波纹调整倒影。
+
+砖墙和窗玻璃的基础贴图由 `tools/blender/materials.py` 生成。博学楼教室的左右窗格分别模拟透光、卷帘和布帘。窗帘开合按窗洞位置固定，仅作示意。修改砖缝、窗洞或百叶后，需要重新生成 GLB。`tools/blender/geometry.py` 根据建筑间的遮挡估算墙面能接收到的天空光。`src/map/naturalTextures.ts` 在网页中叠加天空光和地面反光，并控制草色与墙面风化纹理。`facadeReflection.ts` 在镜头停稳时为附近一面外墙计算倒影。可从花园看博学楼南立面，检查遮阳条是否挡窗，再转到翠湖桥头看林下草叶。
 
 ### 怎样核对实景
 
@@ -46,7 +54,7 @@ npm run dev
 
 立面构件由 [frontages.py](tools/blender/frontages.py) 生成。艺术宫浮雕和亭柱描金用照片中的可见轮廓重建，数据保存在 `arts-relief.json` 和 `inscriptions.json`。透视和遮挡会影响轮廓，柱联只复原可辨的笔画。照片拍摄时间不同，绿化、门扇开合和光线按场景表现调整。
 
-中心花园以「学子履印」实景和校友平面图为依据。沿溪缓坡带动石阶和树木一起起伏，水面、铺装和石刻基座保持水平。[PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 的模拟航拍用于对照群树疏密、林下光影与地面构图。树种、树高、坡度及部分屋顶设备均为估算。
+中心花园以「学子履印」实景和校友平面图为依据。沿溪缓坡带动石阶和树木一起起伏，水面、铺装和石刻基座保持水平。[PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 的模拟航拍用于对照群树疏密、林下光影、桥头构图和立面采光。树种、树高、坡度及部分屋顶设备均为估算。
 
 ## 浏览地图
 
@@ -137,4 +145,4 @@ npm run dev
 
 感谢 **jin-yk** 提供 Metashape 室外实测图，帮助校正科创楼、科学楼及相邻步道的位置。他还建议三维地图采用透视投影，首页据此改用轻透视。[Issue #2](https://github.com/NemoArce2007/shsbnu-campus-map/issues/2) · [Issue #7](https://github.com/NemoArce2007/shsbnu-campus-map/issues/7)
 
-感谢 **11 届 闫铮学长**[**zyan0**](https://github.com/zyan0) 在 [PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 中制作并贡献「航拍漫游」页面、60 个环绕视角、地标特写和 52 秒环飞视频。他的模拟航拍也为实时地图的树冠层次、林下光影、草坡、翠湖桥头、操场铺面和屋顶设备提供了视觉参考。
+感谢 **11 届 闫铮学长**[**zyan0**](https://github.com/zyan0) 在 [PR #12](https://github.com/NemoArce2007/shsbnu-campus-map/pull/12) 中制作并贡献「航拍漫游」页面、60 个环绕视角、地标特写和 52 秒环飞视频。他的模拟航拍也为实时地图的树冠层次、林下光影、草坡、翠湖桥头、操场铺面、建筑立面材质和屋顶设备提供了视觉参考。

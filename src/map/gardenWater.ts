@@ -38,11 +38,11 @@ export function gardenWater(occlusion: THREE.Texture) {
       vec2 slope = vec2(
         sin(p.x * 7.7 + p.y * 3.4 + 1.8 * wind - t * 1.94) + swell,
         cos(p.y * 12.3 - p.x * 4.1 + 1.9 * swell + t * 2.27) + wind
-      ) * vec2(0.024, 0.036);
+      ) * vec2(0.014, 0.018);
       slope += fine * vec2(
         cos(p.y * 31.1 + p.x * 14.3 - 2.1 * wind + t * 3.5),
         sin(p.y * 41.3 - p.x * 11.7 + 3.0 * swell - t * 3.9)
-      ) * vec2(0.023, 0.037);
+      ) * vec2(0.010, 0.013);
       vec3 rippleNormal = normalize(vec3(slope.x, 1., slope.y));
       normal = normalize(mat3(viewMatrix) * rippleNormal);
     `).replace('#include <opaque_fragment>', `
@@ -53,11 +53,22 @@ export function gardenWater(occlusion: THREE.Texture) {
       if (mirrorWeight > 0.0) {
         vec4 q = mirrorUV * vec4(p.x, -p.y, 0.0, 1.0);
         vec2 bend = (mat3(viewMatrix) * vec3(slope.x, 0., slope.y)).xy;
-        reflected = texture2D(mirrorImage, clamp(q.xy / q.w + bend * vec2(0.057, 0.127), 0.002, 0.998));
+        // A shallow viewing angle stretches the reflection along the
+        // ripples. Blur only the small shared reflection, never the shore.
+        vec2 centre = clamp(q.xy / q.w + bend * vec2(.049,.092), .002, .998);
+        vec2 spread = vec2(.0029, .0082) * (1. - .8 * facing);
+        reflected = .28 * texture2D(mirrorImage, centre);
+        reflected += .18 * (texture2D(mirrorImage, centre+spread) + texture2D(mirrorImage, centre-spread));
+        spread.x = -spread.x;
+        reflected += .18 * (texture2D(mirrorImage, centre+spread) + texture2D(mirrorImage, centre-spread));
       }
+      // The sky between the trees remains visible in shallow ripples.
+      // Use the reflected scene but soften it with a small angular spread.
+      float shoreView = 1. - smoothstep(.15, .62, facing);
       vec3 environment = mix(sky, reflected.rgb, reflected.a * mirrorWeight);
-      float fresnel = 0.095 + 0.73 * pow(1.0 - facing, 1.62);
-      float shimmer = pow(max(0., dot(normalize(vec2(0.45, 0.89)), slope) * 8.9), 6.0);
+      environment = mix(environment, sky, .031 * shoreView) * vec3(.86, 1.08, 1.18);
+      float fresnel = 0.086 + .72 * pow(1.0 - facing, 1.57);
+      float shimmer = pow(max(0., dot(normalize(vec2(0.45, 0.89)), slope) * 16.4), 6.0);
       outgoingLight = mix(outgoingLight, environment, fresnel);
       outgoingLight += vec3(0.44, 0.52, 0.49) * shimmer * fine * (0.45 + 0.55 * swell);
       #include <opaque_fragment>

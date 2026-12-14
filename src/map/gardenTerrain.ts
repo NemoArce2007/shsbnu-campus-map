@@ -5,7 +5,7 @@ import { cuihuWater, distanceToWorld, gardenFootprint, gardenPaths, golfGreen, l
 const { clamp, smoothstep } = THREE.MathUtils
 const west = 562, north = 256, pitch = 1.32, columns = 204, rows = 199
 
-function gap([x, z]: Point, points: Point[], closed: boolean, interior = false) {
+export function gap([x, z]: Point, points: Point[], closed: boolean, interior = false) {
   let inside = false
   let d2 = Infinity
   for (let i = closed ? 0 : 1; i < points.length; i++) {
@@ -68,8 +68,8 @@ export function gardenTerrain() {
       vertices.push(x, h, z)
       // Cooler damp hollows and drier grass at the crest of each bank.
       const open = smoothstep(h, 0, 1.45)
-      const light = .09 * Math.sin(.75*x + .36*z) * Math.cos(z*.95)
-      colors.push(.87 + .49*open + light, .92 + .25*open + light, .99 - .27*open + light)
+      const light = .057 * Math.sin(.75*x + .36*z) * Math.cos(z*.95)
+      colors.push(1 + .26*open + light, 1 + .21*open + light, 1 - .14*open + light)
       uv.push(x, -z)
       if (i && j) {
         const a = (j-1) * stride + i-1

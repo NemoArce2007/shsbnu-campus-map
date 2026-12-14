@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import modelUrl from '../models/campus.glb?url'
 import { places, type Point } from '../data/campus'
+import { weathering, weatherSurface } from './naturalTextures'
 import type { Architecture } from './campusScene'
 
 // GLTFLoader owns ImageBitmaps in addition to WebGL textures. Both need
@@ -46,7 +47,9 @@ function bind(root: THREE.Group): Architecture {
     if (!['base', 'near', 'far'].includes(layer)) throw new Error('Unknown detail layer for ' + campus)
     if (layer === 'near') near.push(node)
     if (layer === 'far') far.push(node)
-    node.castShadow = layer === 'base'
+    // Sills, window reveals and rail caps cast fine shadows while their
+    // detailed geometry is visible. Exclude the distant, flat substitutes.
+    node.castShadow = layer !== 'far'
     node.receiveShadow = true
     node.geometry.computeBoundingBox()
     if (selectable && layer === 'base') pick.push([node, campus])
@@ -55,7 +58,11 @@ function bind(root: THREE.Group): Architecture {
       if (mat instanceof THREE.MeshStandardMaterial) finishes.add(mat)
     }
   })
+  const mask = weathering()
   finishes.forEach(mat => {
+    if (mat.map && ['Masonry', 'Cladding', 'Stone', 'Roofing'].includes(mat.name)) {
+      weatherSurface(mat, mask)
+    }
     if (mat.map) mat.map.anisotropy = 4
     if (mat.normalMap) mat.normalScale.setScalar(.68)
     if (mat.transparent) mat.depthWrite = false

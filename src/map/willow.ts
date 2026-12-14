@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { canvasTexture, seeded } from './buildingMaterials'
-import { details } from './detailGeometry'
+import { branchMesh } from './bark'
 import { atHeight } from './geometry'
 import type { Point } from '../data/campus'
 
@@ -22,7 +22,7 @@ function willowLeaves() {
       ctx.stroke()
       for (let j = 0; j < 52; j++) {
         const u = j / 52
-        const length = size * (.025 + .070 * random()) * (1 - u * .24)
+        const length = size * (.034 + .078 * random()) * (1 - u * .24)
         ctx.save()
         ctx.translate(at(u), u * height)
         ctx.rotate((.31 + random() * .66) * (j % 2 ? 1 : -1))
@@ -38,75 +38,52 @@ function willowLeaves() {
   }, undefined, 512)
 }
 
-function trunk() {
-  const texture = canvasTexture((ctx, size) => {
-    const random = seeded(165)
-    ctx.fillStyle = '#625b4e'
-    ctx.fillRect(0, 0, size, size)
-    for (let i = 0; i < 1450; i++) {
-      const x = random() * size, y = random() * size
-      const end = y + random() * 105 + 10
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.quadraticCurveTo(x + random()*15 - 7, (end + y)*.5, x + random()*9 - 5, end)
-      ctx.strokeStyle = i % 2 ? '#1b1a1890' : '#97897163'
-      ctx.lineWidth = 1 + 3 * random()
-      ctx.stroke()
-    }
-    ctx.fillStyle = '#d1d1c6ed'
-    ctx.fillRect(0, size*.57, size, size*.43)
-  }, undefined, 384)
-  const geom = new THREE.CylinderGeometry(.21, .3, 2.80, 28, 14)
-  const pos = geom.getAttribute('position')
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), h = pos.getY(i) + 1.28
-    const angle = Math.atan2(z, x)
-    const r = 1 + .065*Math.sin(angle*9 + h) + .18*Math.exp(-h*5)
-    pos.setXYZ(i, x*r + .062*h, h, z*r - .015*h)
-  }
-  geom.computeVertexNormals()
-  const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ map: texture, roughness: .88 }))
-  mesh.castShadow = mesh.receiveShadow = true
-  return mesh
-}
-
-export function weepingWillow(position: Point, rise: number) {
+export function willowModel(bark: THREE.MeshStandardMaterial,
+  cover: (p: THREE.Vector3, size: number) => void) {
   const random = seeded(267)
   const tree = new THREE.Group()
-  tree.position.copy(atHeight(position, rise))
-  const boughs = details()
+  const tips: THREE.Vector3[] = []
+  const boughs = branchMesh(bark)
   const vertices: number[] = [], uv: number[] = [], colors: number[] = [], indices: number[] = []
   const offset = (a: number, r: number, y: number) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)
-  const fork = offset(-.21, .18, 2.68)
-  tree.add(trunk())
-  for (let i = 0; i < 7; i++) {
-    boughs.rod(offset(i * 2.4, .53, .04), new THREE.Vector3(0, .46, 0), .071, '#857e6c', .134, 7)
-  }
-  for (let i = 0; i < 11; i++) {
-    const a = i * 2.4
+  const base = new THREE.Vector3(0, -.03, 0)
+  const trunk = offset(.28,.014,1.12)
+  const shoulder = offset(2.76,.158,3.92)
+  const leader = offset(.23,.32,4.57)
+  boughs.limb(base, trunk, .279, .236, true)
+  boughs.limb(trunk, shoulder, .236, .219)
+  boughs.limb(shoulder,leader,.211,.084)
+  for (let i = 0; i < 13; i++) {
+    const pendant = i >= 11
+    const a = pendant ? (i-11) * .74 : i * 2.4
     const radius = 2.25 + random() * 1.57
-    const height = 5.92 + random() * 2.29 - .4 * radius
-    const joint = offset(a, radius * .43, 3.39 + random() * .92)
+    const height = 6.47 + random() * 2.29 - .34 * radius
+    const fork = shoulder.clone().lerp(leader, (i*.382)%1)
+    const joint = offset(a, radius * .38, fork.y + .69 + random() * .71)
     const apex = offset(a + .27, radius * .8, height)
-    boughs.rod(fork, joint, .133, '#69563f', .086, 7)
-    boughs.rod(joint, apex, .094, '#604f38', .034, 7)
-    for (let j = 0; j < 9; j++) {
+    const elbow = fork.clone().lerp(joint,.47).add(offset(a-.77,.114,.23))
+    boughs.limb(fork, elbow, .113, .092)
+    boughs.limb(elbow, joint, .097, .075)
+    boughs.limb(joint, apex, .083, .031)
+    for (let j = 0; j < 10; j++) {
       const bearing = a + (random() - .5) * .96
-      const reach = radius * (.59 + random() * .68)
+      const reach = radius * (pendant ? .33 + random()*.26 : .48 + random() * .71)
       const top = height + .24 * random()
       // Carry lower shoots over the water, leaving clearance above the walk.
-      const clearance = Math.cos(bearing) * reach < -1.3 ? 2.44 : 1.09
-      const length = Math.min(top - clearance, 2.94 + 2.65 * random())
+      const clearance = Math.cos(bearing) * reach < -.16 ? 5.03 : 1.34
+      const length = Math.min(Math.max(.19, top - clearance), pendant ? 5.76 : 4.18 + 1.86 * random())
       const tip = offset(bearing, reach, top)
-      boughs.rod(apex, tip, .031, '#756340', .012, 5)
-      const width = .38 + random() * .46
+      // Sample the hanging sprays below their supporting branch.
+      tips.push(offset(bearing, reach + .42, top - .31*length))
+      boughs.limb(apex, tip, .031, .012)
+      const width = .42 + random() * .47 + (pendant ? .14 : 0)
       const right = offset(bearing + .4 + 2.4 * random(), width, 0)
-      const tint = new THREE.Color(['#6b963c', '#498347', '#82a749', '#739740'][j % 4])
+      const tint = new THREE.Color(['#5b7343', '#425c37', '#747d48', '#677946'][j % 4])
       const first = vertices.length / 3
       for (let k = 0; k <= 6; k++) {
         const t = k / 6
         const slope = Math.pow(t, 1.55)
-        const p = offset(bearing + .066 * Math.sin(t * 5), reach + .83 * Math.sin(t * 2.1), top - slope * length)
+        const p = offset(bearing + .066 * Math.sin(t * 5), reach + (pendant ? .21 : .83) * Math.sin(t * 2.1), top - slope * length)
         const color = tint.clone().multiplyScalar(1.42 - slope * .82)
         for (const s of [-1, 1]) {
           vertices.push(...p.clone().addScaledVector(right, s * (1 - .32 * t)).toArray())
@@ -129,5 +106,15 @@ export function weepingWillow(position: Point, rise: number) {
   }))
   foliage.castShadow = foliage.receiveShadow = true
   tree.add(boughs.mesh(), foliage)
-  return tree
+  // Share the bough and leaf geometry. Project each crown's shade with its
+  // own transform, including the smaller willow on the west stream island.
+  return (point: Point, rise: number, scale = 1, yaw = 0) => {
+    const copy = tree.clone()
+    copy.position.copy(atHeight(point, rise))
+    copy.scale.setScalar(scale)
+    copy.rotation.y = yaw
+    copy.updateMatrix()
+    for (const tip of tips) cover(tip.clone().applyMatrix4(copy.matrix), 1.68 * scale)
+    return copy
+  }
 }

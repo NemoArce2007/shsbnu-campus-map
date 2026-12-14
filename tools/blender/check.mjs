@@ -5,6 +5,7 @@ import { getBounds, NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { createServer } from 'vite'
+import { Vector3 } from 'three'
 
 // Verify the interpolated surface beneath the walks and landmark bases.
 function checkGarden(plan, { geometry, rise }) {
@@ -36,6 +37,25 @@ function checkGarden(plan, { geometry, rise }) {
   geometry.dispose()
 }
 
+// A single clump in oblique sun should darken two different places. Check
+// projection, smooth falloff and the zero border sampled outside the garden.
+function checkCanopy(plan, gardenLight) {
+  const [x, z] = plan.toWorld(plan.sailsPosition)
+  const light = gardenLight(new Vector3(1, 2, 1))
+  light.cover(new Vector3(x, 6, z), 2)
+  const { mask, origin, span } = light.bake()
+  const { width, height, data } = mask.image
+  const read = (dx, dz, channel) => {
+    const i = Math.floor((x + dx - origin.x) * width / span.x)
+    const j = Math.floor((z + dz - origin.y) * height / span.y)
+    return data[2 * (j * width + i) + channel]
+  }
+  assert(read(-3,-3,0) > read(-2,-3,0) && read(-2,-3,0) > read(-1,-3,0), 'Abrupt or misplaced sun shadow')
+  assert(read(0,0,1) > read(-3,-3,1), 'Overhead shade should stay below the tree')
+  assert(!data[0] && !data[1] && !data.at(-1) && !data.at(-2), 'Canopy shadow outside garden')
+  mask.dispose()
+}
+
 // Re-open the compressed, self-contained web asset, including after manual Blender edits.
 export async function checkModel(path) {
   await MeshoptDecoder.ready
@@ -57,6 +77,8 @@ export async function checkModel(path) {
     plan = await vite.ssrLoadModule('/src/data/campus.ts')
     const { gardenTerrain } = await vite.ssrLoadModule('/src/map/gardenTerrain.ts')
     checkGarden(plan, gardenTerrain())
+    const { gardenLight } = await vite.ssrLoadModule('/src/map/gardenLight.ts')
+    checkCanopy(plan, gardenLight)
   } finally {
     await vite.close()
   }
@@ -67,6 +89,7 @@ export async function checkModel(path) {
   const outlines = new Set()
   const bounds = new Map()
   const triangles = { base: 0, near: 0, far: 0 }
+  const classroomPanes = new Set()
   root.listScenes()[0].traverse(node => {
     const mesh = node.getMesh()
     if (!mesh) return
@@ -78,6 +101,20 @@ export async function checkModel(path) {
       assert.equal(primitive.getMode(), 4, 'Only triangle meshes are supported')
       const position = primitive.getAttribute('POSITION')
       assert(position?.getCount() && primitive.getAttribute('NORMAL'), name)
+      const material = primitive.getMaterial()
+      if (material?.getBaseColorTexture() || material?.getNormalTexture()) {
+        const uv = primitive.getAttribute('TEXCOORD_0')
+        assert(uv && uv.getCount() === position.getCount() && uv.getArray().every(Number.isFinite),
+          'Missing or invalid surface UVs on ' + name)
+        if (material.getName() === 'BoxueGlazing') {
+          assert.equal(campus, 'boxue')
+          const pair = []
+          for (let i = 0; i < uv.getCount(); i++) {
+            const [u,v] = uv.getElement(i, pair)
+            classroomPanes.add(Math.floor(u*4) + 4*Math.floor(v*4))
+          }
+        }
+      }
       const faces = (primitive.getIndices() || position).getCount() / 3
       assert(Number.isInteger(faces) && faces > 0, name)
       triangles[layer] += faces
@@ -114,6 +151,7 @@ export async function checkModel(path) {
     assert(Math.abs(box.max[1] - place.height) < 5, 'Check the height of ' + id)
   }
   for (const id of outlined) assert(outlines.has(id), 'Missing outline for ' + id)
+  assert(classroomPanes.size > 1, 'Missing classroom texture or lost window variation')
   assert(triangles.near && triangles.far)
   console.log('Checked', bounds.size, 'selectable locations,', outlines.size, 'outlines,',
     root.listTextures().length, 'textures,', statSync(path).size, 'bytes')

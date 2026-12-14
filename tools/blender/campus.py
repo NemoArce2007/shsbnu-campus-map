@@ -45,7 +45,7 @@ def setup():
     sun.energy, sun.angle = 3.65, .068
     sunlight = bpy.data.objects.new(sun.name, sun)
     scene.collection.objects.link(sunlight)
-    sunlight.rotation_euler = Vector((-113,151,-202)).to_track_quat('-Z','Y').to_euler()
+    sunlight.rotation_euler = Vector((-123,155,-190)).to_track_quat('-Z','Y').to_euler()
     studio = bpy.data.collections.new('摄影机与渲染背景')
     scene.collection.children.link(studio)
     def shot(name, point, offset, lens):

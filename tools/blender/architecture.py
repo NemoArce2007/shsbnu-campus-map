@@ -1,11 +1,12 @@
 """Build the campus facades from window schedules, not images of windows."""
 from collections import defaultdict
-from math import cos, sin
+from math import cos, exp, sin
 from random import Random
 
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
+from materials import classroom_uv, pane_uv
 from geometry import PLAN, PROXIES, X, Y, Z, at, part
 
 RNG = Random(1953)
@@ -66,22 +67,50 @@ def build_shell(mass):
             cuts.append((left,right,low,high))
         # Split along the vertical limits of actual openings. There is no wall
         # or opaque black rectangle behind a pane in these bays.
-        def patch(left, right, low, high):
+        # Bake short-range occlusion into masonry vertices. Extend each
+        # sill's shadow just into the spandrel and leave the mortar UV continuous.
+        def tone(x,z,nearby):
+            corner = min(x, length-x)
+            value = 1 - .29*exp(-z*.83) - .18*exp(-(top-z)*2.3) - .06*exp(-corner*1.7)
+            value += .054*sin(x*.93+a.x)*cos(.68*z) + .047*cos(x*3.13+b.y)
+            for l,r,low,high in nearby:
+                dx, dz = max(0, l-x, x-r), max(0, low-z, z-high)
+                if dx < .21 and dz < .29:
+                    value *= 1-(.33 if z <= low else .12)*(1-dx/.21)*(1-dz/.29)
+            return value
+
+        def patch(left, right, low, high, nearby):
             if right-left < .0005 or high-low < .0005:
                 return
             corners = [(left,low),(right,low),(right,high),(left,high)][::outward]
             uv = [(x/face.tile[0], z/face.tile[1]) for x,z in corners]
-            shades = [(.74 if z <= .2 else .88 if z == top else 1) for _,z in corners]
+            shades = [tone(x,z,nearby) for x,z in corners]
             face.face([a+x*u+z*Z for x,z in corners],wall,uv,shades)
-        stops = sorted({bottom,top,*(v for c in cuts for v in c[2:])})
+        stops = {bottom,top,*(v for c in cuts for v in c[2:])}
+        if top-bottom > 3:
+            stops.update((bottom+1.05,top-.64))
+        for _,_,sill,_ in cuts:
+            if sill > bottom+.29:
+                stops.add(sill-.29)
+        stops = sorted(stops)
         for low,high in zip(stops,stops[1:]):
+            nearby = [c for c in cuts if c[2] <= high+.29 and c[3] >= low-.29]
+            spans = sorted((l,r) for l,r,y1,y2 in nearby if y2 > low and y1 < high)
             cursor = 0
-            for x1,x2,y1,y2 in sorted(cuts):
-                if y2 <= low or y1 >= high:
-                    continue
-                patch(cursor,x1,low,high)
+            for x1,x2 in spans+[(length,length)]:
+                xs = {cursor,x1}
+                if x1-cursor > .51:
+                    xs.update((cursor+.21,x1-.21))
+                    xs.update(v for c in nearby for v in c[:2] if cursor < v < x1)
+                    # Do not interpolate the shadow of a sill across the
+                    # entire brick pier to the next classroom window.
+                    if key == 'boxue':
+                        for left,right,_,_ in nearby:
+                            xs.update(v for v in (left-.21,right+.21) if cursor < v < x1)
+                xs = sorted(xs)
+                for l,r in zip(xs,xs[1:]):
+                    patch(l,r,low,high,nearby)
                 cursor = x2
-            patch(cursor,length,low,high)
         if bottom < .1 and length > 8 and top > 8 and key not in ('art','gym','dorm','staff'):
             drain = part(key, '雨水管与管箍', 'Alloy', 'near')
             for x in ([.42, length-.42] if length > 28 else [.35]):
@@ -92,6 +121,25 @@ def build_shell(mass):
                     drain.box(p,.146,.154,.047,'charcoal',u)
 
 
+def classroom_pair(center):
+    # Stable per opening, independent of creation order and of the campus RNG.
+    rng = Random(':'.join(str(round(v*100)) for v in center))
+    base = rng.choice((0,0,1,1,1,2))
+    t = rng.random()
+    if t < .24:
+        pair = (base, rng.randrange(3))
+    elif t < .52:
+        pair = (rng.randrange(2), 3)
+    elif t < .78:
+        pair = (base, rng.randrange(4,12))
+    elif t < .94:
+        pair = (base, rng.randrange(12,16))
+    else:
+        curtain = rng.choice((5,6,8,9,14))
+        pair = (curtain, curtain)
+    return pair if rng.random() < .5 else pair[::-1]
+
+
 def window(w):
     key, wall = w['id'], w['wall']
     a, b = at(wall['start']), at(wall['end'])
@@ -100,15 +148,21 @@ def window(w):
     center = a.lerp(b,w['u']) + w['y']*Z
     cut = w.get('cut',False)
     door = w['offset']==.14
-    depth = -.118 if cut else .188 + w['offset']
+    depth = -.169 if cut else .188 + w['offset']
     frame = part(key,'窗套与门框',pick=True)
     details = part(key,'窗扇、滴水线与百叶','Alloy','near')
-    glass = part(key,'玻璃','Glazing',pick=True)
     style, width, height = w['options'], w['width'], w['height']
     half, high = width*.5, height*.5
     mat = style.get('frame','darkFrame')
     pane = style.get('glass','glassBlue')
     count = style.get('panes',2)
+    classroom = key == 'boxue' and not w['offset'] and count == 2 and pane == 'glassReflect'
+    if classroom:
+        glass = part(key,'教室玻璃','BoxueGlazing',pick=True)
+        treatments = classroom_pair(center)
+        pane = '#eff1f4'
+    else:
+        glass = part(key,'玻璃','Glazing',pick=True)
 
     def p(x,y,d):
         return center+u*x+y*Z+n*d
@@ -120,20 +174,28 @@ def window(w):
     inner = loop(half+.045,high+.045,depth+.039)
     throat = loop(half,high,depth+.039)
     if cut:
-        frame.connect(outside,inner,'granite',(.96,.96,.46,.46))
+        frame.connect(outside,inner,'granite',(.88,.88,.34,.34))
     else:
         frame.connect(loop(half+.078, high+.078, depth-.16),outside,mat)
         frame.connect(outside,inner,mat)
     frame.connect(inner,throat,mat)
     frame.connect(throat,loop(half,high,depth-.005),'charcoal')
     # Different glass tints by room. UVs repeat only within individual panes.
-    light = RNG.uniform(.74,1.09) * (.81 if door else 1)
+    light = RNG.uniform(.68,1.16) * (.75 if door else 1)
+    # Preserve the campus random sequence even when a room has its own pair.
+    room = RNG.randrange(2 if door or pane == 'glassDark' else 8)
+    if room >= 4 and RNG.random() < .35:
+        room -= 4
     for i in range(count):
         l,r = -half+i*width/count, -half+(i+1)*width/count
-        tex = RNG.randrange(4)*.25
+        slot = room if room >= 4 or RNG.random() > .35 else RNG.randrange(3)
+        pane_light = light * (.62 + .79*RNG.random())
+        uv = classroom_uv(treatments[i]) if classroom else pane_uv(slot)
+        if i == count-1 and count > 1:
+            uv = [uv[j] for j in (1,0,3,2)]
         glass.face([p(l,-high,depth),p(r,-high,depth),p(r,high,depth),p(l,high,depth)],
-                   pane,[(tex+.004,.01),(tex+.246,.01),(tex+.246,.99),(tex+.004,.99)],
-                   [light*.89, light*.89, light, light])
+                   pane,uv,
+                   [pane_light*.89, pane_light*.89, pane_light, pane_light])
         if i:
             frame.face([p(l-.03,-high,depth+.031),p(l+.03,-high,depth+.031),
                         p(l+.03,high,depth+.031),p(l-.03,high,depth+.031)],mat)
@@ -171,12 +233,16 @@ def window(w):
                 leaf = part(key,'南门玻璃','DoorGlass','near')
                 leaf.face([middle+toward*x+Z*y for x,y in ((-.64,-1),(.64,-1),(.64,1),(-.64,1))],'#688884')
     if not door and width < 6:
-        edge = .055 if cut else depth + .02
-        details.box(p(0,-high-.064,edge),width+.24,.254,.079,'cement',u)
-        details.box(p(0,-high-.106,edge+.092),width+.20,.026,.014,'graphite',u)
+        edge = .025 if cut else depth + .02
+        if classroom:
+            details.box(p(0,-high-.064,edge),width+.24,.34,.096,'#aba495',u)
+        else:
+            details.box(p(0,-high-.064,edge),width+.24,.254,.079,'cement',u)
+        drip = edge + (.156 if classroom else .092)
+        details.box(p(0,-high-.117 if classroom else -high-.106,drip),width+.20,.026,.014,'graphite',u)
     if style.get('louvers'):
         for i in range(4):
-            details.box(p(0, high-.054-i*.112, .108),width+.08,.20,.042,'flashing',u)
+            details.box(p(0, high-.054-i*.112, .108),width+.08,.176,.05,'#d1cec5',u)
         for side in (-1,1):
             details.box(p(side*(half-.055),high-.216,.112),.035,.127,.487,'anodized',u)
 

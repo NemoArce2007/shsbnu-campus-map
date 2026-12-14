@@ -122,19 +122,34 @@ class Part:
             self.face([lower[i],lower[i+1],upper[i+1],upper[i]],color,shades=shade)
 
     def bake(self, tree):
-        # Short hemispherical visibility rays against the Blender massing model.
-        # The shade is attached to vertices, so it also survives in the web overview.
-        directions = [Vector((cos(2.4*i), sin(2.4*i), .23+.31*(i%5))).normalized() for i in range(15)]
+        # Integrate visible sky over the outward-facing hemisphere of the
+        # facade. Close reveals and tall buildings across a courtyard block
+        # different amounts of diffuse light. The moving shadow stays in WebGL.
+        directions = []
+        for i in range(32):
+            z = (i + .5)/32
+            r = (1-z*z)**.5
+            directions.append(Vector((r*cos(2.4*i), r*sin(2.4*i), z)))
         for face in self.faces:
-            center = sum((self.vertices[i] for i in face), Vector())/len(face)
+            a,b,c = (self.vertices[i] for i in face[:3])
+            n = (b-a).cross(c-a).normalized()
+            rays = [(d,n.dot(d)) for d in directions if n.dot(d) > 0]
+            total = sum(weight for _,weight in rays)
+            if total < .001:
+                continue
             for i in face:
-                p = self.vertices[i].lerp(center, .026) + .06*Z
-                shadow = 0
-                for v in directions:
-                    distance = tree.ray_cast(p, v, 8)[3]
-                    if distance is not None and distance > .09:
-                        shadow += (1-distance/8)
-                self.colors[i] = tuple(x*(1-.038*shadow) for x in self.colors[i])
+                p = self.vertices[i] + .085*n + .035*Z
+                near, sky = 0., 0.
+                for d,weight in rays:
+                    dist = tree.ray_cast(p,d,38)[3]
+                    if dist is None:
+                        continue
+                    near += weight * max(0.,1-dist/6)
+                    sky += weight * (1-dist/38)
+                # Leave a small amount of warmer light bounced off the paving.
+                exposure = 1 - .32*near/total - .45*sky/total
+                bounce = .061*max(0., 1-p.z/7)*(1-abs(n.z))
+                self.colors[i] = tuple(x*(exposure + bounce*t) for x,t in zip(self.colors[i],(1,.79,.53)))
 
     def create(self):
         name = PLAN['names'].get(self.key, self.key) + ' · ' + self.label
